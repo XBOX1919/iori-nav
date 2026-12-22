@@ -109,26 +109,29 @@
       const chips = visible.map(item => {
         const index = chosen.indexOf(item.id);
         const active = index >= 0;
-        const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border transition-colors';
+        // 未选中给浅灰底（白弹窗里有明确边界、好点），选中换成实心主色底。
+        const base = 'inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs border transition-colors cursor-pointer';
         const cls = active
-          ? `${base} bg-primary-100 text-primary-800 border-primary-400 font-medium`
-          : `${base} bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800`;
-        const lock = item.isPrivate ? '<span class="text-[10px] text-amber-600">私</span>' : '';
+          ? `${base} bg-primary-600 text-white border-primary-600 shadow-sm font-medium`
+          : `${base} bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200 hover:border-gray-300`;
+        const lock = item.isPrivate
+          ? `<span class="text-[10px] ${active ? 'text-amber-200' : 'text-amber-600'}">私</span>`
+          : '';
 
         // 已选中的非主分类给一个星标，点它把这个分类提到第一位（即设为主分类）
         // 用 span 而不是 button：button 不能嵌套 button，会破坏点击命中
         const star = active && index > 0
-          ? `<span class="ml-0.5 text-[10px] text-primary-500 hover:text-primary-700 cursor-pointer" data-primary="${item.id}" title="设为主分类">★</span>`
+          ? `<span class="ml-0.5 text-[10px] ${active ? 'text-white/80 hover:text-white' : 'text-primary-500'} hover:text-white cursor-pointer" data-primary="${item.id}" title="设为主分类">★</span>`
           : '';
-        const primaryBadge = active && index === 0 ? '<span class="text-[10px] text-primary-600">主</span>' : '';
+        const primaryBadge = active && index === 0 ? '<span class="text-[10px] text-white/80">主</span>' : '';
 
         return `<button type="button" class="${cls}" data-cat="${item.id}" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}${lock}${primaryBadge}${star}</button>`;
       }).join('');
 
       const toggle = hiddenCount > 0
-        ? `<button type="button" class="px-2 py-0.5 rounded text-xs bg-white text-gray-500 border border-dashed border-gray-300 hover:border-primary-400 hover:text-primary-600" data-toggle="1">展开全部（${items.length}）</button>`
+        ? `<button type="button" class="px-2.5 py-1 rounded text-xs bg-gray-50 text-gray-500 border border-dashed border-gray-300 hover:border-primary-400 hover:text-primary-600" data-toggle="1">展开全部（${items.length}）</button>`
         : (items.length > COLLAPSED_COUNT
-          ? '<button type="button" class="px-2 py-0.5 rounded text-xs bg-white text-gray-500 border border-dashed border-gray-300 hover:border-primary-400 hover:text-primary-600" data-toggle="1">收起</button>'
+          ? '<button type="button" class="px-2.5 py-1 rounded text-xs bg-gray-50 text-gray-500 border border-dashed border-gray-300 hover:border-primary-400 hover:text-primary-600" data-toggle="1">收起</button>'
           : '');
 
       wrapper.innerHTML = `

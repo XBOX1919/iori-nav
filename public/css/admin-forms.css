@@ -276,6 +276,18 @@
   margin-bottom: 1.25rem;
 }
 
+/* 分类多选：标签独占一行 + 选项块铺满整行，避免长标签把选项挤成三行 */
+.form-group.form-group-block {
+  display: block;
+}
+
+.form-group.form-group-block > label {
+  display: block;
+  width: auto;
+  margin: 0 0 0.5rem;
+  text-align: left;
+}
+
 .form-group label {
   width: 100px;
   flex-shrink: 0;
