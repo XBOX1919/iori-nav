@@ -100,8 +100,9 @@ export async function probeUrl(url, options = {}) {
     }
   }
 
-  // HEAD 被拒或抛错：用 GET 再确认一次，这一步能救回大量「禁 HEAD」的正常站点。
-  if (!response || response.status === 403 || response.status === 405 || response.status === 501) {
+  // HEAD 被拒、抛错，或返回 404/410（不少站点对 HEAD 直接 404，但 GET 正常）：用 GET 再确认一次。
+  // 这一步既救回「禁 HEAD」的正常站点，也避免把真正可访问的链接误标成死链。
+  if (!response || [403, 405, 501, 404, 410].includes(response.status)) {
     try {
       response = await request('GET');
       lastError = null;

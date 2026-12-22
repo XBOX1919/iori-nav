@@ -67,16 +67,28 @@ test('probeUrl：HEAD 与 GET 都被 403 时判为拒绝访问', async () => {
   assert.equal(result.level, PROBE_LEVELS.BLOCKED);
 });
 
-test('probeUrl：404 不回退 GET，直接判死链', async () => {
+test('probeUrl：HEAD 404 但 GET 200 时判为正常', async () => {
+  const calls = [];
+  const fetchImpl = async (_url, init) => {
+    calls.push(init.method);
+    return init.method === 'HEAD' ? response(404) : response(200);
+  };
+
+  const result = await probeUrl('https://d.example/', { fetchImpl });
+  assert.equal(result.level, PROBE_LEVELS.OK);
+  assert.deepEqual(calls, ['HEAD', 'GET']);
+});
+
+test('probeUrl：HEAD 与 GET 都 404 才判死链', async () => {
   const calls = [];
   const fetchImpl = async (_url, init) => {
     calls.push(init.method);
     return response(404);
   };
 
-  const result = await probeUrl('https://d.example/', { fetchImpl });
+  const result = await probeUrl('https://d2.example/', { fetchImpl });
   assert.equal(result.level, PROBE_LEVELS.DEAD);
-  assert.deepEqual(calls, ['HEAD']);
+  assert.deepEqual(calls, ['HEAD', 'GET']);
 });
 
 test('probeUrl：域名解析失败判死链并记录 dns_error', async () => {
