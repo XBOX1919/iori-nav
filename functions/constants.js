@@ -25,8 +25,8 @@ export const SCHEMA_VERSION = 'v14';
 export const PREVIOUS_SCHEMA_VERSION = 'v13';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
-// v54：卡片图标支持同源相对地址（自建 /api/icon 代理），修复相对图标被过滤后只剩首字母的问题。
-export const HOME_CACHE_VERSION = 'v54';
+// v55：卡片改为分类多选（附加分类浅蓝小字块），标签从首页/后台卡片撤下，需强制刷新旧缓存。
+export const HOME_CACHE_VERSION = 'v55';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //
