@@ -159,6 +159,12 @@
         ${categoryList.length > 4 ? `<span class="text-[11px] text-gray-400">+${categoryList.length - 4}</span>` : ''}
       </div>`;
 
+    // 死链不再用大标签块，只留一个和分类块同高的小红标，避免抢视觉。
+    const isDead = Array.isArray(config.tags) && config.tags.includes('死链');
+    const deadBadgeHtml = isDead
+      ? '<span class="inline-flex items-center ml-1 px-1.5 py-0.5 mt-1.5 rounded text-[10px] font-medium bg-red-50 text-red-600 border border-red-100 align-middle">死链</span>'
+      : '';
+
     card.className = 'site-card group cursor-pointer';
     card.draggable = true;
     card.dataset.id = config.id;
@@ -195,7 +201,7 @@
               </div>
               <span class="inline-flex items-center px-2 py-0.5 mt-1.5 rounded-md text-xs font-medium bg-gray-100 text-gray-600">
                 ${safeCatalog}
-              </span>
+              </span>${deadBadgeHtml}
               ${extraCategoriesHtml}
             </div>
           </div>
