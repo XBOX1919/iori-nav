@@ -1,7 +1,7 @@
 // functions/api/health/index.js
 // 体检结果查询：默认返回出国视角的结果，并按站点名/URL 关联出书签信息。
 import { isAdminAuthenticated, errorResponse, jsonResponse } from '../../_middleware';
-import { ensureTagTables } from '../../lib/site-tags';
+import { ensureTagTables, getTagsBySiteIds } from '../../lib/site-tags';
 
 const LEVELS = new Set(['ok', 'blocked', 'error', 'dead', 'timeout']);
 
@@ -24,12 +24,19 @@ export async function onRequestGet(context) {
       .map(item => item.trim())
       .filter(item => LEVELS.has(item));
 
+    const tag = (url.searchParams.get('tag') || '').trim();
+
     const where = ['h.scope = ?'];
     const binds = [scope];
 
     if (levelFilter.length > 0) {
       where.push(`h.level IN (${levelFilter.map(() => '?').join(',')})`);
       binds.push(...levelFilter);
+    }
+
+    if (tag) {
+      where.push('h.site_id IN (SELECT site_id FROM site_tags WHERE tag = ?)');
+      binds.push(tag);
     }
 
     const sql = `
@@ -45,12 +52,23 @@ export async function onRequestGet(context) {
 
     const { results = [] } = await env.NAV_DB.prepare(sql).bind(...binds, limit).all();
 
+    // 把标签一并带出来：列表里要能直接看到「死链」这类系统标签有没有打上。
+    let rows = results;
+    if (results.length > 0) {
+      try {
+        const tagMap = await getTagsBySiteIds(env, results.map(row => row.id));
+        rows = results.map(row => ({ ...row, tags: tagMap.get(Number(row.id)) || [] }));
+      } catch {
+        rows = results.map(row => ({ ...row, tags: [] }));
+      }
+    }
+
     const summary = { ok: 0, blocked: 0, error: 0, dead: 0, timeout: 0 };
-    results.forEach(row => {
+    rows.forEach(row => {
       if (summary[row.level] !== undefined) summary[row.level] += 1;
     });
 
-    return jsonResponse({ code: 200, data: { scope, summary, total: results.length, results } });
+    return jsonResponse({ code: 200, data: { scope, tag: tag || null, summary, total: rows.length, results: rows } });
   } catch (e) {
     return errorResponse(`Failed to load health results: ${e.message}`, 500);
   }

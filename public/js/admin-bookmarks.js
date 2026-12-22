@@ -6,13 +6,24 @@ const closeBookmarkModal = document.getElementById('closeBookmarkModal');
 const addBookmarkForm = document.getElementById('addBookmarkForm');
 const addBookmarkCatelogSelect = document.getElementById('addBookmarkCatelog');
 
+// 分类用「小标题块」展示：每次打开新增弹窗都清空选中，避免沿用上次的值。
+function renderAddCategoryChips() {
+  if (addBookmarkCatelogSelect) addBookmarkCatelogSelect.value = '';
+  if (typeof window.renderCategoryChips === 'function') {
+    window.renderCategoryChips(
+      'addBookmarkCatelogWrapper',
+      'addBookmarkCatelog',
+      window.categoriesData || [],
+      null
+    );
+  }
+}
+
 if (addBookmarkBtn) {
   addBookmarkBtn.addEventListener('click', () => {
     // 确保 tree 存在
     if (typeof window.categoriesTree !== 'undefined') {
-         if (typeof window.createCascadingDropdown === 'function') {
-            window.createCascadingDropdown('addBookmarkCatelogWrapper', 'addBookmarkCatelog', window.categoriesTree);
-         }
+         renderAddCategoryChips();
          addBookmarkModal.style.display = 'block';
          document.body.classList.add('modal-open');
     } else {
@@ -23,9 +34,7 @@ if (addBookmarkBtn) {
               if (typeof window.buildCategoryTree === 'function') {
                   window.categoriesTree = window.buildCategoryTree(window.categoriesData);
               }
-              if (typeof window.createCascadingDropdown === 'function') {
-                window.createCascadingDropdown('addBookmarkCatelogWrapper', 'addBookmarkCatelog', window.categoriesTree);
-              }
+              renderAddCategoryChips();
               addBookmarkModal.style.display = 'block';
               document.body.classList.add('modal-open');
             } else {

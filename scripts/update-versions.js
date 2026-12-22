@@ -50,6 +50,7 @@ const HTML_FILES = {
     { file: 'public/css/tailwind.min.css', pattern: /\/css\/tailwind\.min\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/css/admin-graph.css', pattern: /\/css\/admin-graph\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-shared.js', pattern: /\/js\/admin-shared\.js\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/js/admin-category-chips.js', pattern: /\/js\/admin-category-chips\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-cache.js', pattern: /\/js\/admin-cache\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-bookmark-list.js', pattern: /\/js\/admin-bookmark-list\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-pending.js', pattern: /\/js\/admin-pending\.js\?v=[a-zA-Z0-9]+/ },

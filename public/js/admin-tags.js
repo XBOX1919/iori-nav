@@ -29,6 +29,7 @@
     categories: [],
     selected: new Set(),
     filter: 'all',
+    tagFilter: '',
   };
 
   const el = {};
@@ -112,6 +113,7 @@
       </div>
 
       <div class="mb-3 flex items-center gap-2 flex-wrap" id="health-filters"></div>
+      <div id="tag-filter-hint" class="mb-2"></div>
 
       <div class="card-like bg-white rounded-lg border border-gray-200 overflow-hidden">
         <div id="health-bulk" class="px-4 py-2 border-b border-gray-100 bg-gray-50 text-sm text-gray-600 flex items-center gap-2 flex-wrap">
@@ -142,6 +144,7 @@
     el.cloud = el.root.querySelector('#tag-cloud');
     el.rows = el.root.querySelector('#health-rows');
     el.filters = el.root.querySelector('#health-filters');
+    el.tagHint = el.root.querySelector('#tag-filter-hint');
     el.bulk = el.root.querySelector('#health-bulk');
     el.selectedCount = el.root.querySelector('#health-selected-count');
     el.progress = el.root.querySelector('#health-progress');
@@ -208,19 +211,29 @@
       return;
     }
 
-    el.cloud.innerHTML = state.tags.map(item => `
-      <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary-50 text-primary-700 text-sm">
+    el.cloud.innerHTML = state.tags.map(item => {
+      const active = state.tagFilter && state.tagFilter.toLowerCase() === String(item.tag).toLowerCase();
+      const chipCls = active
+        ? 'px-3 py-1 rounded-full bg-primary-600 text-white text-sm'
+        : 'px-3 py-1 rounded-full bg-primary-50 text-primary-700 text-sm';
+      const countCls = active ? 'text-primary-100 text-xs' : 'text-primary-400 text-xs';
+      return `
+      <span class="inline-flex items-center gap-1 ${chipCls}">
         <button data-tag="${esc(item.tag)}" class="hover:underline">${esc(item.tag)}</button>
-        <span class="text-primary-400 text-xs">${Number(item.count)}</span>
-        <button data-remove="${esc(item.tag)}" class="text-primary-300 hover:text-red-600 ml-1" title="从所有书签上删除这个标签">×</button>
-      </span>
-    `).join('');
+        <span class="${countCls}">${Number(item.count)}</span>
+        <button data-remove="${esc(item.tag)}" class="opacity-60 hover:opacity-100 hover:text-red-600 ml-1" title="从所有书签上删除这个标签">×</button>
+      </span>`;
+    }).join('');
 
     el.cloud.querySelectorAll('button[data-tag]').forEach(button => {
       button.addEventListener('click', () => {
-        const input = window.prompt('给哪些书签加这个标签？先勾选列表里的书签。\n当前输入框会填入：', button.dataset.tag);
-        if (input === null) return;
-        applyTagToSelection('add_tag', input);
+        // 点标签 = 只看带这个标签的书签，避免「点一下就批量加标」这种容易误操作的行为
+        const tag = button.dataset.tag;
+        state.tagFilter = state.tagFilter === tag ? '' : tag;
+        state.selected.clear();
+        renderTagCloud();
+        renderTagFilterHint();
+        loadRows();
       });
     });
 
@@ -236,6 +249,27 @@
           notify(error.message, 'error');
         }
       });
+    });
+  }
+
+  function renderTagFilterHint() {
+    if (!el.tagHint) return;
+    if (!state.tagFilter) {
+      el.tagHint.innerHTML = '';
+      return;
+    }
+
+    el.tagHint.innerHTML = `
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-50 text-primary-700 text-sm">
+        只看标签：<b>${esc(state.tagFilter)}</b>
+        <button id="tag-filter-clear" class="opacity-60 hover:opacity-100 hover:text-red-600">×</button>
+      </div>`;
+
+    el.tagHint.querySelector('#tag-filter-clear').addEventListener('click', () => {
+      state.tagFilter = '';
+      renderTagFilterHint();
+      renderTagCloud();
+      loadRows();
     });
   }
 
@@ -274,9 +308,11 @@
   async function loadRows() {
     el.rows.innerHTML = '<tr><td colspan="6" class="px-3 py-6 text-center text-gray-400">加载中…</td></tr>';
 
+    const tagQuery = state.tagFilter ? `&tag=${encodeURIComponent(state.tagFilter)}` : '';
+
     const [serverRes, browserRes] = await Promise.all([
-      api('/api/health?scope=server&limit=500').catch(() => null),
-      api('/api/health?scope=browser&limit=500').catch(() => null),
+      api(`/api/health?scope=server&limit=500${tagQuery}`).catch(() => null),
+      api(`/api/health?scope=browser&limit=500${tagQuery}`).catch(() => null),
     ]);
 
     const browserMap = new Map();
@@ -295,6 +331,8 @@
 
   function renderRows() {
     if (!el.rows) return;
+    const selectAll = el.root.querySelector('#health-select-all');
+    if (selectAll) selectAll.checked = false;
     const rows = state.visibleRows();
 
     if (rows.length === 0) {
@@ -312,7 +350,12 @@
       return `
         <tr class="border-t border-gray-100 hover:bg-gray-50">
           <td class="px-3 py-2"><input type="checkbox" data-id="${row.id}" ${checked} /></td>
-          <td class="px-3 py-2 max-w-[14rem] truncate" title="${esc(row.name || '')}">${esc(row.name || '(已删除)')}</td>
+          <td class="px-3 py-2 max-w-[16rem]">
+            <div class="truncate" title="${esc(row.name || '')}">${esc(row.name || '(已删除)')}</div>
+            ${(row.tags && row.tags.length)
+              ? `<div class="flex flex-wrap gap-1 mt-1">${row.tags.map(tag => `<span class="px-1.5 py-0.5 rounded text-[11px] bg-primary-50 text-primary-600 border border-primary-100">${esc(tag)}</span>`).join('')}</div>`
+              : ''}
+          </td>
           <td class="px-3 py-2 max-w-[18rem] truncate">
             <a href="${esc(row.url || '#')}" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:underline" title="${esc(row.url || '')}">${esc(row.url || '')}</a>
           </td>
@@ -355,6 +398,17 @@
       button.addEventListener('click', () => handleBulk(item.action));
       el.bulk.appendChild(button);
     });
+
+    const clearButton = document.createElement('button');
+    clearButton.dataset.bulk = 'clear';
+    clearButton.className = 'px-3 py-1 rounded text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100';
+    clearButton.textContent = '取消选择';
+    clearButton.addEventListener('click', () => {
+      state.selected.clear();
+      renderRows();
+      renderBulkBar();
+    });
+    el.bulk.appendChild(clearButton);
   }
 
   // ---------- 批量/单条处置 ----------
@@ -366,13 +420,24 @@
 
   async function applyTagToSelection(action, tag) {
     const ids = [...state.selected];
+    const verb = action === 'add_tag' ? '添加' : '移除';
+
     if (ids.length === 0) {
       notify('请先勾选书签', 'error');
       return;
     }
+    if (!tag) {
+      notify('标签不能为空', 'error');
+      return;
+    }
+
+    // 批量操作前把范围说清楚，避免「只改一个却影响一片」
+    if (!window.confirm(`即将给 ${ids.length} 条书签${verb}标签「${tag}」，确认？`)) return;
+
     try {
       await runBatch(action, ids, { tag });
-      notify(`已为 ${ids.length} 条书签${action === 'add_tag' ? '添加' : '移除'}标签「${tag}」`, 'success');
+      notify(`已为 ${ids.length} 条书签${verb}标签「${tag}」`, 'success');
+      state.selected.clear();
       await Promise.all([loadTags(), loadRows()]);
     } catch (error) {
       notify(error.message, 'error');
@@ -553,6 +618,7 @@
 
       renderShell();
       await Promise.all([loadTags(), loadCategories()]);
+      renderTagFilterHint();
       await loadRows();
       state.loaded = true;
     } finally {
