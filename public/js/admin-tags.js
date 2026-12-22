@@ -86,9 +86,7 @@
           <div class="flex items-center gap-3 flex-wrap">
             <button id="health-run" class="px-4 py-2 bg-primary-600 text-white rounded hover:bg-primary-700 text-sm">开始体检（国外）</button>
             <button id="health-run-both" class="px-4 py-2 bg-white border border-gray-300 rounded hover:bg-gray-50 text-sm">国外 + 国内一起体检</button>
-            <label class="text-sm text-gray-600 flex items-center gap-1">
-              <input id="health-autotag" type="checkbox" checked /> 自动给死链打标记
-            </label>
+            <span class="text-xs text-gray-500">确认死链（404 / 410 / DNS 失败）会自动标红卡片</span>
           </div>
           <span id="health-progress" class="text-xs text-gray-500"></span>
         </div>
@@ -580,8 +578,10 @@
       }
 
       el.progress.textContent = `完成：共 ${total} 条，确认死链 ${dead} 条`;
-      notify(`体检完成，共 ${total} 条${autoTag ? '，死链已自动打标' : ''}`, 'success');
+      notify(`体检完成，共 ${total} 条${autoTag ? '，死链已标红' : ''}`, 'success');
       await Promise.all([loadTags(), loadRows()]);
+      // 同步刷一次书签卡片，让「死链」红标立刻出现
+      if (typeof window.fetchConfigs === 'function') window.fetchConfigs();
     } catch (error) {
       el.progress.textContent = '体检中断';
       notify(error.message, 'error');

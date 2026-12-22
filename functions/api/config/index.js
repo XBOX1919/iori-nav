@@ -101,6 +101,28 @@ export async function onRequestGet(context) {
           categories: row.catelog_id ? [{ id: Number(row.catelog_id), name: row.catelog_name || '' }] : [],
         }));
       }
+
+      // 死链标：以体检结果为准（site_health 里 scope=server、level=dead），
+      // 标签只作为兜底，这样即使标签写入失败，卡片上也能看到红色「死链」。
+      let deadIds = new Set();
+      try {
+        const ids = data.map(row => Number(row.id)).filter(Number.isFinite);
+        if (ids.length > 0) {
+          const placeholders = ids.map(() => '?').join(',');
+          const { results: deadRows = [] } = await env.NAV_DB.prepare(
+            `SELECT site_id FROM site_health WHERE scope = 'server' AND level = 'dead' AND site_id IN (${placeholders})`
+          ).bind(...ids).all();
+          deadIds = new Set(deadRows.map(row => Number(row.site_id)));
+        }
+      } catch {
+        deadIds = new Set();
+      }
+
+      data = data.map(row => ({
+        ...row,
+        is_dead: deadIds.has(Number(row.id))
+          || (Array.isArray(row.tags) && row.tags.includes('死链')),
+      }));
     }
 
     return jsonResponse({

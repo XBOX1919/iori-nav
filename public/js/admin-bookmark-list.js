@@ -148,22 +148,26 @@
     const privateIcon = getPrivateIcon(config);
     const logoHtml = getLogoHtml(config, safeName, cardInitial);
 
-    // 多分类：主分类沿用原来的灰色分类块，其余分类用浅蓝小字块，字号和高度保持一致。
+    // 多分类：主分类灰标、附加分类浅蓝标，和「死链 / 正常」一样用小矩形标，统一放在一行里。
     const categoryList = Array.isArray(config.categories) && config.categories.length > 0
       ? config.categories.map(item => item.name).filter(Boolean)
       : (config.catelog_name ? [config.catelog_name] : []);
     const extraCategoryNames = categoryList.slice(1, 4);
-    const extraCategoriesHtml = extraCategoryNames.length === 0 ? '' : `
+
+    // 死链标：样式对齐体检表里的「死链」状态标（浅红底 + 小矩形），不再用大圆角块。
+    const isDead = config.is_dead === true
+      || (Array.isArray(config.tags) && config.tags.includes('死链'));
+    const deadBadgeHtml = isDead
+      ? '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs bg-red-100 text-red-700">死链</span>'
+      : '';
+
+    const categoriesRowHtml = `
       <div class="flex flex-wrap items-center gap-1 mt-1.5">
-        ${extraCategoryNames.map(name => `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-primary-50 text-primary-600 border border-primary-100">${window.escapeHTML(name)}</span>`).join('')}
+        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600">${safeCatalog}</span>
+        ${deadBadgeHtml}
+        ${extraCategoryNames.map(name => `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs bg-primary-50 text-primary-600 border border-primary-100">${window.escapeHTML(name)}</span>`).join('')}
         ${categoryList.length > 4 ? `<span class="text-[11px] text-gray-400">+${categoryList.length - 4}</span>` : ''}
       </div>`;
-
-    // 死链不再用大标签块，只留一个和分类块同高的小红标，避免抢视觉。
-    const isDead = Array.isArray(config.tags) && config.tags.includes('死链');
-    const deadBadgeHtml = isDead
-      ? '<span class="inline-flex items-center ml-1 px-1.5 py-0.5 mt-1.5 rounded text-[10px] font-medium bg-red-50 text-red-600 border border-red-100 align-middle">死链</span>'
-      : '';
 
     card.className = 'site-card group cursor-pointer';
     card.draggable = true;
@@ -199,10 +203,7 @@
                 <h3 class="site-title truncate" title="${safeName}">${safeName}</h3>
                 ${privateIcon}
               </div>
-              <span class="inline-flex items-center px-2 py-0.5 mt-1.5 rounded-md text-xs font-medium bg-gray-100 text-gray-600">
-                ${safeCatalog}
-              </span>${deadBadgeHtml}
-              ${extraCategoriesHtml}
+              ${categoriesRowHtml}
             </div>
           </div>
           <p class="mt-3 text-sm text-gray-500 leading-relaxed line-clamp-2 h-10" title="${descCell}">${descCell}</p>
