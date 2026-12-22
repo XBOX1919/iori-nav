@@ -96,6 +96,10 @@ export function buildCardViewModel(site) {
   return {
     id: site?.id,
     catelog_id: site?.catelog_id,
+    // 前端分类筛选（含「记住上次分类」自动恢复）依赖这份 id 列表，附加分类也算命中。
+    categoryIds: Array.isArray(site?.categoryIds) && site.categoryIds.length > 0
+      ? site.categoryIds.map(Number).filter(Number.isFinite)
+      : (site?.catelog_id ? [Number(site.catelog_id)] : []),
     nameHtml: escapeHTML(rawName),
     catalogHtml: escapeHTML(primaryCatalog),
     categoryNames,
