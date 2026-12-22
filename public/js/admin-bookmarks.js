@@ -9,12 +9,16 @@ const addBookmarkCatelogSelect = document.getElementById('addBookmarkCatelog');
 // 分类用「小标题块」展示：每次打开新增弹窗都清空选中，避免沿用上次的值。
 function renderAddCategoryChips() {
   if (addBookmarkCatelogSelect) addBookmarkCatelogSelect.value = '';
+  const idsInput = document.getElementById('addBookmarkCatelogIds');
+  if (idsInput) idsInput.value = '';
+
   if (typeof window.renderCategoryChips === 'function') {
     window.renderCategoryChips(
       'addBookmarkCatelogWrapper',
       'addBookmarkCatelog',
       window.categoriesData || [],
-      null
+      null,
+      { multi: true, idsInputId: 'addBookmarkCatelogIds' }
     );
   }
 }
@@ -104,6 +108,10 @@ if (addBookmarkForm) {
     const logo = document.getElementById('addBookmarkLogo').value;
     const desc = document.getElementById('addBookmarkDesc').value;
     const catelogId = addBookmarkCatelogSelect.value;
+    const catelogIdsRaw = document.getElementById('addBookmarkCatelogIds')?.value || '';
+    const catelogIds = catelogIdsRaw.split(',')
+      .map(id => Number(String(id).trim()))
+      .filter(id => Number.isFinite(id) && id > 0);
     const sortOrder = document.getElementById('addBookmarkSortOrder').value;
     const isPrivate = document.getElementById('addBookmarkIsPrivate').checked;
 
@@ -111,7 +119,6 @@ if (addBookmarkForm) {
       window.showMessage('名称, URL 和分类为必填项', 'error');
       return;
     }
-
     // Check privacy
     const success = await checkAndUpdateCategoryPrivacy(catelogId, isPrivate);
     if (!success) return;
@@ -122,6 +129,7 @@ if (addBookmarkForm) {
       logo: logo.trim(),
       desc: desc.trim(),
       catelogId: catelogId,
+      catelog_ids: catelogIds.length > 0 ? catelogIds : [Number(catelogId)],
       is_private: isPrivate
     };
 

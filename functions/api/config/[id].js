@@ -4,6 +4,12 @@ import { buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
 import { getTagsBySiteIds, normalizeTags, purgeSiteRelations, setTags } from '../../lib/site-tags';
+import {
+  getCategoryIdsBySiteIds,
+  normalizeCategoryIds,
+  purgeSiteCategories,
+  setSiteCategories,
+} from '../../lib/site-categories';
 
 
 export async function onRequestGet(context) {
@@ -27,9 +33,16 @@ export async function onRequestGet(context) {
     tags = tagMap.get(Number(config.id)) || [];
   } catch { /* 标签表尚未创建时按空标签返回，不影响主数据 */ }
 
+  let catelogIds = config.catelog_id ? [Number(config.catelog_id)] : [];
+  try {
+    const categoryMap = await getCategoryIdsBySiteIds(env, [config.id]);
+    const merged = categoryMap.get(Number(config.id)) || [];
+    if (merged.length > 0) catelogIds = merged;
+  } catch { /* 关联表尚未创建时退回主分类 */ }
+
   return jsonResponse({
     code: 200,
-    data: { ...config, tags }
+    data: { ...config, tags, catelog_ids: catelogIds }
   });
 }
 
@@ -72,11 +85,17 @@ export async function onRequestPut(context) {
     let sanitizedLogo = logoResult.value;
     const sanitizedDesc = descResult.value;
     const sortOrderValue = normalizeSortOrder(sort_order);
-    const isPrivateValue = is_private ? 1 : 0;
 
-    if (!catelog_id) {
+    // 多分类：catelog_ids 的第一个是主分类。只传 catelog_id 的旧调用照常可用。
+    const rawCatelogIds = config.catelog_ids ?? config.catelogIds ?? catelog_id;
+    const catIdsResult = normalizeCategoryIds(rawCatelogIds);
+    if (!catIdsResult.ok) return errorResponse(catIdsResult.message, 400);
+
+    const categoryIds = catIdsResult.value;
+    if (categoryIds.length === 0) {
       return errorResponse('Catelog is required', 400);
     }
+    const primaryCategoryId = categoryIds[0];
 
     // 原样提交时保留历史原文和键（包括 NULL）。显式修正默认端口、空格等也要落库。
     const isUrlChanged = url !== existing.url && sanitizedUrl !== existing.url;
@@ -91,15 +110,15 @@ export async function onRequestPut(context) {
     const iconAPI = env.ICON_API || 'https://faviconsnap.com/api/favicon?url=';
     sanitizedLogo = buildFaviconUrl(sanitizedUrl, sanitizedLogo, iconAPI);
 
-    const categoryResult = await env.NAV_DB.prepare('SELECT is_private FROM category WHERE id = ?').bind(catelog_id).first();
+    const categoryResult = await env.NAV_DB.prepare('SELECT is_private FROM category WHERE id = ?').bind(primaryCategoryId).first();
     if (!categoryResult) {
       return errorResponse('Category not found.', 400);
     }
 
     // If category is private, force site to be private
-    let finalIsPrivate = isPrivateValue;
+    let finalIsPrivate = is_private ? 1 : 0;
     if (categoryResult.is_private === 1) {
-        finalIsPrivate = 1;
+      finalIsPrivate = 1;
     }
 
     const update = await env.NAV_DB.prepare(`
@@ -109,8 +128,10 @@ export async function onRequestPut(context) {
         ${isUrlChanged ? 'url = ?, url_key = ?,' : ''} update_time = CURRENT_TIMESTAMP
       FROM category c WHERE sites.id = ? AND sites.url = ? AND c.id = ?
     `).bind(sanitizedName, sanitizedLogo, sanitizedDesc,
-      sortOrderValue, finalIsPrivate, ...(isUrlChanged ? [sanitizedUrl, urlKey] : []), id, existing.url, catelog_id).run();
+      sortOrderValue, finalIsPrivate, ...(isUrlChanged ? [sanitizedUrl, urlKey] : []), id, existing.url, primaryCategoryId).run();
     if (update.meta?.changes === 0) return errorResponse('书签已变化，请刷新后重试', 409);
+
+    await setSiteCategories(env, id, categoryIds);
 
     if (tagsResult.value !== null) {
       await setTags(env, id, tagsResult.value);
@@ -149,6 +170,7 @@ export async function onRequestDelete(context) {
     // 关联表不留孤儿行，否则删掉的死链会一直被统计进标签计数。
     try {
       await purgeSiteRelations(env, [id]);
+      await purgeSiteCategories(env, [id]);
     } catch { /* 关联表不存在时忽略 */ }
 
     await markHomeCacheDirty(env, existing.is_private ? 'private' : 'all');

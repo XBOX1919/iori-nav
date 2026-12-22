@@ -11,6 +11,10 @@ import { ensureSchemaReady } from './lib/schema-migration';
 import { resolveWallpaperUrl } from './lib/wallpaper-defaults';
 import { withD1Retry } from './lib/db-retry';
 import { getTagsBySiteIds } from './lib/site-tags';
+import {
+  ensureSiteCategoryTable,
+  getCategoryIdsBySiteIds,
+} from './lib/site-categories';
 
 // 首页兜底快照：数据库抖动 / 免费额度打满 / 渲染查询失败时，用它保证页面仍可打开。
 // 只读不写失败不影响主流程，读不到就交给上层按原来的错误路径处理。
@@ -238,6 +242,29 @@ export async function onRequest(context) {
     }
   }
 
+  // 多分类：一个书签可以出现在多个分类下。这里补成员关系与分类名，
+  // 让「按分类筛选」和「卡片上展示多个分类」都只依赖这一份数据。
+  if (allSites.length > 0) {
+    try {
+      await ensureSiteCategoryTable(env);
+      const membership = await getCategoryIdsBySiteIds(env, allSites.map(site => site.id));
+      allSites = allSites.map(site => {
+        const ids = membership.get(Number(site.id)) || [];
+        const merged = ids.length > 0 ? ids : (site.catelog_id ? [Number(site.catelog_id)] : []);
+        const names = merged
+          .map(id => categoryMap.get(id)?.catelog)
+          .filter(Boolean);
+        return { ...site, categoryIds: merged, categoryNames: names };
+      });
+    } catch {
+      allSites = allSites.map(site => ({
+        ...site,
+        categoryIds: site.catelog_id ? [Number(site.catelog_id)] : [],
+        categoryNames: site.catelog_name ? [site.catelog_name] : [],
+      }));
+    }
+  }
+
   function resolveCatalogId(catalogValue, options = {}) {
     const value = String(catalogValue || '').trim();
     if (!value || value.toLowerCase() === 'all') return null;
@@ -270,7 +297,12 @@ export async function onRequest(context) {
   }
 
   const sites = targetCategoryIds.length > 0
-    ? allSites.filter(site => targetCategoryIds.includes(site.catelog_id))
+    ? allSites.filter(site => {
+        const ids = Array.isArray(site.categoryIds) && site.categoryIds.length > 0
+          ? site.categoryIds
+          : [Number(site.catelog_id)];
+        return targetCategoryIds.some(id => ids.includes(Number(id)));
+      })
     : allSites;
 
   // === 7. 壁纸处理 ===

@@ -385,9 +385,10 @@
             </button>
           </div>
           <div class="form-group">
-            <label for="addBookmarkCatelog">分类:</label>
-            <div id="addBookmarkCatelogWrapper" class="custom-dropdown-wrapper w-full"></div>
+            <label for="addBookmarkCatelog">分类（可多选，第一个为主分类）:</label>
+            <div id="addBookmarkCatelogWrapper" class="w-full"></div>
             <input type="hidden" id="addBookmarkCatelog" required>
+            <input type="hidden" id="addBookmarkCatelogIds">
           </div>
           <div class="form-group">
             <label for="addBookmarkSortOrder">排序值(可选):</label>
@@ -441,13 +442,10 @@
             </button>
           </div>
           <div class="form-group">
-            <label for="editBookmarkTags">标签(可选):</label>
-            <input type="text" name="tags" id="editBookmarkTags" placeholder="多个标签用逗号分隔，例如：工具, AI" />
-          </div>
-          <div class="form-group">
-            <label for="editBookmarkCatelog">分类:</label>
-            <div id="editBookmarkCatelogWrapper" class="custom-dropdown-wrapper w-full"></div>
+            <label for="editBookmarkCatelog">分类（可多选，第一个为主分类）:</label>
+            <div id="editBookmarkCatelogWrapper" class="w-full"></div>
             <input type="hidden" id="editBookmarkCatelog" name="catelog_id" required>
+            <input type="hidden" id="editBookmarkCatelogIds" name="catelog_ids">
           </div>
           <div class="form-group">
             <label for="editBookmarkSortOrder">排序值(可选):</label>
@@ -1538,7 +1536,7 @@
         <button class="tab-button" data-tab="pending">待审核列表</button>
         <button class="tab-button" data-tab="categories">分类列表</button>
         <button class="tab-button" data-tab="graph">关系图谱</button>
-        <button class="tab-button" data-tab="tags">标签 · 体检</button>
+        <button class="tab-button" data-tab="tags">链接体检</button>
       </div>
 
       <div id="tags" class="tab-content">
@@ -1825,9 +1823,9 @@
   </div>
 
   <script src="/js/admin-shared.js?v=aeec8369"></script>
-  <script src="/js/admin-category-chips.js?v=ca0f39a6"></script>
+  <script src="/js/admin-category-chips.js?v=daa6dcf0"></script>
   <script src="/js/admin-cache.js?v=8e31ef55"></script>
-  <script src="/js/admin-bookmark-list.js?v=3a67bcf2"></script>
+  <script src="/js/admin-bookmark-list.js?v=5e677cac"></script>
   <script src="/js/admin-pending.js?v=6873bde3"></script>
   <script src="/js/home-graph-engine.js?v=805c7dfa"></script>
   <script src="/js/admin-graph.js?v=d130034e"></script>
@@ -1835,9 +1833,9 @@
   <script src="/js/admin-bookmark-privacy.js?v=306f5fdb"></script>
   <script src="/js/admin.js?v=39f7ce60"></script>
   <script src="/js/admin-categories.js?v=aa436f47"></script>
-  <script src="/js/admin-bookmarks.js?v=7d6a1ce2"></script>
+  <script src="/js/admin-bookmarks.js?v=514d7af6"></script>
   <script src="/js/admin-batch.js?v=db576dfe"></script>
-  <script src="/js/admin-tags.js?v=a5af41ec"></script>
+  <script src="/js/admin-tags.js?v=eeb19e11"></script>
   <script src="/js/wallpaper-defaults.js?v=7fd54b09"></script>
   <script src="/js/admin-settings-defaults.js?v=8e2f809b"></script>
   <script src="/js/admin-settings-form.js?v=4d7ac350"></script>

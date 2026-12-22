@@ -81,27 +81,13 @@
 
   function renderShell() {
     el.root.innerHTML = `
-      <div class="mb-6 card-like p-4 bg-white rounded-lg border border-gray-200">
-        <div class="flex items-center justify-between flex-wrap gap-3 mb-3">
-          <div>
-            <h3 class="font-semibold text-gray-800">标签总览</h3>
-            <p class="text-xs text-gray-500 mt-1">点击标签可把它填进下面的批量加标签输入框</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <input id="tag-create-input" class="px-3 py-1.5 border border-gray-300 rounded text-sm" placeholder="新标签名，回车创建" />
-            <span id="tag-create-hint" class="text-xs text-gray-400"></span>
-          </div>
-        </div>
-        <div id="tag-cloud" class="flex flex-wrap gap-2"></div>
-      </div>
-
       <div class="mb-4 card-like p-4 bg-white rounded-lg border border-gray-200">
         <div class="flex items-center justify-between flex-wrap gap-3">
           <div class="flex items-center gap-3 flex-wrap">
             <button id="health-run" class="px-4 py-2 bg-primary-600 text-white rounded hover:bg-primary-700 text-sm">开始体检（国外）</button>
             <button id="health-run-both" class="px-4 py-2 bg-white border border-gray-300 rounded hover:bg-gray-50 text-sm">国外 + 国内一起体检</button>
             <label class="text-sm text-gray-600 flex items-center gap-1">
-              <input id="health-autotag" type="checkbox" checked /> 自动给死链打「死链」标签
+              <input id="health-autotag" type="checkbox" checked /> 自动给死链打标记
             </label>
           </div>
           <span id="health-progress" class="text-xs text-gray-500"></span>
@@ -113,7 +99,6 @@
       </div>
 
       <div class="mb-3 flex items-center gap-2 flex-wrap" id="health-filters"></div>
-      <div id="tag-filter-hint" class="mb-2"></div>
 
       <div class="card-like bg-white rounded-lg border border-gray-200 overflow-hidden">
         <div id="health-bulk" class="px-4 py-2 border-b border-gray-100 bg-gray-50 text-sm text-gray-600 flex items-center gap-2 flex-wrap">
@@ -162,11 +147,13 @@
       renderBulkBar();
     });
 
-    el.createInput.addEventListener('keydown', event => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      createTag(el.createInput.value.trim());
-    });
+    if (el.createInput) {
+      el.createInput.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        createTag(el.createInput.value.trim());
+      });
+    }
 
     renderFilters();
   }
@@ -351,10 +338,10 @@
         <tr class="border-t border-gray-100 hover:bg-gray-50">
           <td class="px-3 py-2"><input type="checkbox" data-id="${row.id}" ${checked} /></td>
           <td class="px-3 py-2 max-w-[16rem]">
-            <div class="truncate" title="${esc(row.name || '')}">${esc(row.name || '(已删除)')}</div>
-            ${(row.tags && row.tags.length)
-              ? `<div class="flex flex-wrap gap-1 mt-1">${row.tags.map(tag => `<span class="px-1.5 py-0.5 rounded text-[11px] bg-primary-50 text-primary-600 border border-primary-100">${esc(tag)}</span>`).join('')}</div>`
-              : ''}
+            <div class="flex items-center gap-1 min-w-0">
+              <span class="truncate" title="${esc(row.name || '')}">${esc(row.name || '(已删除)')}</span>
+              ${(row.tags && row.tags.includes('死链')) ? '<span class="flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] bg-red-50 text-red-600 border border-red-100">死链</span>' : ''}
+            </div>
           </td>
           <td class="px-3 py-2 max-w-[18rem] truncate">
             <a href="${esc(row.url || '#')}" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:underline" title="${esc(row.url || '')}">${esc(row.url || '')}</a>
@@ -384,8 +371,6 @@
 
     const buttons = [
       { action: 'delete', label: '删除', cls: 'bg-red-600 text-white hover:bg-red-700' },
-      { action: 'add_tag', label: '加标签', cls: 'bg-primary-600 text-white hover:bg-primary-700' },
-      { action: 'remove_tag', label: '去标签', cls: 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50' },
       { action: 'move', label: '移动到分类', cls: 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50' },
       { action: 'ignore', label: '忽略体检', cls: 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50' },
     ];

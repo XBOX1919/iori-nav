@@ -1,6 +1,7 @@
 // public/js/admin-category-chips.js
-// 分类选择器：用一排小标题块代替级联下拉框。点击即选中，分类多时默认折叠，可展开全部。
-// 只负责把选中值写进配对的 hidden input，表单提交逻辑不用改。
+// 分类选择器：一排带底色的小标题块，替代原来的级联下拉框。
+// 支持多选：第一个选中的是「主分类」写进 catelog_id（排序/导入导出靠它），
+// 全部选中项写进配对的 ids 隐藏域（catelog_ids），后端按数组落关联表。
 (function () {
   const COLLAPSED_COUNT = 12;
 
@@ -23,7 +24,6 @@
       let cursor = byId.get(id);
       let guard = 0;
 
-      // 拼出「父 / 子」路径，避免不同父分类下的同名子分类认错
       while (cursor && guard < 10) {
         names.unshift(cursor.catelog || cursor.name || `#${cursor.id}`);
         const parentId = Number(cursor.parent_id || 0);
@@ -39,10 +39,21 @@
     });
   }
 
-  window.renderCategoryChips = function renderCategoryChips(wrapperId, hiddenId, categories, selectedId) {
+  /**
+   * @param {string} wrapperId 容器元素 id
+   * @param {string} hiddenId 主分类隐藏域 id（存单个 id）
+   * @param {Array} categories 分类列表
+   * @param {number|number[]|null} selected 已选分类
+   * @param {{multi?: boolean, idsInputId?: string, max?: number}} options
+   */
+  window.renderCategoryChips = function renderCategoryChips(wrapperId, hiddenId, categories, selected, options = {}) {
     const wrapper = document.getElementById(wrapperId);
     const hidden = document.getElementById(hiddenId);
     if (!wrapper || !hidden) return;
+
+    const multi = options.multi !== false;
+    const max = Number(options.max) || 8;
+    const idsInput = options.idsInputId ? document.getElementById(options.idsInputId) : null;
 
     if (Array.isArray(categories) && categories.length > 0) {
       window.categoriesData = categories;
@@ -62,7 +73,7 @@
             wrapper.innerHTML = '<span class="text-sm text-amber-600">还没有分类，请先到「分类列表」创建一个</span>';
             return;
           }
-          window.renderCategoryChips(wrapperId, hiddenId, list, selectedId);
+          window.renderCategoryChips(wrapperId, hiddenId, list, selected, options);
         })
         .catch(() => {
           wrapper.innerHTML = '<span class="text-sm text-red-500">分类加载失败，请刷新页面重试</span>';
@@ -71,40 +82,97 @@
     }
 
     const items = flatten(source);
-    let expanded = items.length <= COLLAPSED_COUNT;
-    let current = selectedId ?? (hidden.value || '');
+    const initial = Array.isArray(selected) ? selected : (selected ? [selected] : []);
+    let chosen = initial
+      .map(Number)
+      .filter(id => items.some(item => item.id === id));
 
-    if (current) hidden.value = current;
+    if (chosen.length === 0 && hidden.value) {
+      const fallback = Number(hidden.value);
+      if (items.some(item => item.id === fallback)) chosen = [fallback];
+    }
+
+    let expanded = items.length <= COLLAPSED_COUNT;
+
+    const sync = () => {
+      hidden.value = chosen.length > 0 ? String(chosen[0]) : '';
+      if (idsInput) idsInput.value = chosen.join(',');
+      hidden.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    sync();
 
     const render = () => {
       const visible = expanded ? items : items.slice(0, COLLAPSED_COUNT);
       const hiddenCount = items.length - visible.length;
 
       const chips = visible.map(item => {
-        const active = String(item.id) === String(current ?? '');
+        const index = chosen.indexOf(item.id);
+        const active = index >= 0;
+        const base = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors';
         const cls = active
-          ? 'px-3 py-1 rounded-full text-sm bg-primary-600 text-white border border-primary-600 shadow-sm'
-          : 'px-3 py-1 rounded-full text-sm bg-white text-gray-700 border border-gray-300 hover:border-primary-400 hover:text-primary-600';
-        const lock = item.isPrivate ? '<span class="ml-1 text-[10px] opacity-70">私</span>' : '';
-        return `<button type="button" class="${cls}" data-cat="${item.id}" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}${lock}</button>`;
+          ? `${base} bg-primary-600 text-white border-primary-600 shadow-sm`
+          : `${base} bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200 hover:text-gray-700`;
+        const lock = item.isPrivate ? '<span class="text-[10px] opacity-70">私</span>' : '';
+
+        // 已选中的非主分类给一个星标，点它把这个分类提到第一位（即设为主分类）
+        // 用 span 而不是 button：button 不能嵌套 button，会破坏点击命中
+        const star = active && index > 0
+          ? `<span class="ml-0.5 opacity-70 hover:opacity-100 cursor-pointer" data-primary="${item.id}" title="设为主分类">★</span>`
+          : '';
+        const primaryBadge = active && index === 0 ? '<span class="text-[10px] opacity-80">主</span>' : '';
+
+        return `<button type="button" class="${cls}" data-cat="${item.id}" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}${lock}${primaryBadge}${star}</button>`;
       }).join('');
 
       const toggle = hiddenCount > 0
-        ? `<button type="button" class="px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200" data-toggle="1">展开全部（${items.length}）</button>`
+        ? `<button type="button" class="px-2.5 py-1 rounded-full text-xs bg-white text-gray-500 border border-dashed border-gray-300 hover:border-primary-400 hover:text-primary-600" data-toggle="1">展开全部（${items.length}）</button>`
         : (items.length > COLLAPSED_COUNT
-          ? '<button type="button" class="px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200" data-toggle="1">收起</button>'
+          ? '<button type="button" class="px-2.5 py-1 rounded-full text-xs bg-white text-gray-500 border border-dashed border-gray-300 hover:border-primary-400 hover:text-primary-600" data-toggle="1">收起</button>'
           : '');
 
       wrapper.innerHTML = `
-        <div class="flex flex-wrap gap-2">${chips}${toggle}</div>
-        ${current ? '' : '<p class="text-xs text-amber-600 mt-1">请选择一个分类</p>'}
+        <div class="flex flex-wrap gap-1.5">${chips}${toggle}</div>
+        <p class="text-xs ${chosen.length === 0 ? 'text-amber-600' : 'text-gray-400'} mt-1.5">
+          ${chosen.length === 0
+            ? '至少选择一个分类'
+            : (multi ? `已选 ${chosen.length} 个分类，第一个为主分类（点 ★ 可改）` : '')}
+        </p>
       `;
 
       wrapper.querySelectorAll('button[data-cat]').forEach(button => {
-        button.addEventListener('click', () => {
-          current = button.dataset.cat;
-          hidden.value = current;
-          hidden.dispatchEvent(new Event('change', { bubbles: true }));
+        button.addEventListener('click', event => {
+          // 点星标只改主分类，不触发选中切换
+          if (event.target.dataset && event.target.dataset.primary) return;
+
+          const id = Number(button.dataset.cat);
+          const index = chosen.indexOf(id);
+
+          if (index >= 0) {
+            if (chosen.length === 1) {
+              render();
+              return; // 至少留一个分类
+            }
+            chosen.splice(index, 1);
+          } else {
+            if (chosen.length >= max) {
+              window.showMessage?.(`最多选择 ${max} 个分类`, 'error');
+              return;
+            }
+            chosen.push(id);
+          }
+
+          sync();
+          render();
+        });
+      });
+
+      wrapper.querySelectorAll('span[data-primary]').forEach(star => {
+        star.addEventListener('click', event => {
+          event.stopPropagation();
+          const id = Number(star.dataset.primary);
+          chosen = [id, ...chosen.filter(item => item !== id)];
+          sync();
           render();
         });
       });

@@ -79,17 +79,27 @@ export function buildCardViewModel(site) {
   const rawDesc = site?.desc || '暂无描述';
   const tags = Array.isArray(site?.tags) ? site.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [];
 
-  // 卡片上最多露 3 个标签，其余的靠 title 提示，避免小卡片被标签挤满。
-  const visibleTags = tags.slice(0, 3);
-  const tagsHtml = visibleTags
-    .map(tag => `<span class="site-tag inline-flex items-center px-2 py-0.5 mt-1 mr-1 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">${escapeHTML(tag)}</span>`)
+  // 多分类：第一段是主分类（沿用原来的分类块样式），其余用浅色小字块跟在后面。
+  const categoryNames = Array.isArray(site?.categoryNames) && site.categoryNames.length > 0
+    ? site.categoryNames.filter(name => typeof name === 'string' && name.trim())
+    : [rawCatalog];
+  const primaryCatalog = categoryNames[0] || rawCatalog;
+  const extraCategoryNames = categoryNames.slice(1, 3);
+  const extraCategoriesHtml = extraCategoryNames
+    .map(name => `<span class="site-category-extra inline-flex items-center px-2 py-0.5 mt-1 mr-1 rounded-full text-xs font-medium bg-primary-50 text-primary-600 dark:bg-gray-700 dark:text-primary-300">${escapeHTML(name)}</span>`)
     .join('');
+
+  // 首页不再展示标签：多分类已经取代它的分组职责，标签只留在体检面板里做系统标记。
+  const visibleTags = tags.slice(0, 3);
+  const tagsHtml = '';
 
   return {
     id: site?.id,
     catelog_id: site?.catelog_id,
     nameHtml: escapeHTML(rawName),
-    catalogHtml: escapeHTML(rawCatalog),
+    catalogHtml: escapeHTML(primaryCatalog),
+    categoryNames,
+    extraCategoriesHtml,
     descHtml: escapeHTML(rawDesc),
     urlHtml: escapeHTML(normalizedUrl),
     displayUrlHtml: escapeHTML(normalizedUrl || '未提供链接'),

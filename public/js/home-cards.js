@@ -52,7 +52,12 @@
     function getSitesForCatalog(catalogId) {
       const allSites = window.IORI_SITES || [];
       if (!catalogId) return allSites;
-      return allSites.filter(site => String(site.catelog_id) === String(catalogId));
+      return allSites.filter(site => {
+        const ids = Array.isArray(site.categoryIds) && site.categoryIds.length > 0
+          ? site.categoryIds
+          : [site.catelog_id];
+        return ids.some(id => String(id) === String(catalogId));
+      });
     }
 
     function applyCardGridColumns() {
@@ -308,7 +313,7 @@
               <div class="flex-1 min-w-0">
                 <h3 class="${cardConfig.titleClass}" title="${site.nameHtml}">${site.nameHtml}</h3>
                 ${categoryHtml}
-                ${cardConfig.hideCategory ? '' : (site.tagsHtml || '')}
+                ${cardConfig.hideCategory ? '' : (site.extraCategoriesHtml || '')}
               </div>
             </div>
             ${descHtml}

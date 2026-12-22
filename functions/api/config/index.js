@@ -4,6 +4,11 @@ import { escapeLikePattern, buildFaviconUrl, normalizeUrlKey, parsePagination } 
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
 import { getTagsBySiteIds, normalizeTags, setTags } from '../../lib/site-tags';
+import {
+  getCategoryIdsBySiteIds,
+  normalizeCategoryIds,
+  setSiteCategories,
+} from '../../lib/site-categories';
 
 const MAX_CONFIG_SEARCH_KEYWORD_LENGTH = 100;
 const MAX_PUBLIC_PAGE_SIZE = 200;
@@ -69,6 +74,33 @@ export async function onRequestGet(context) {
       } catch {
         data = results.map(row => ({ ...row, tags: [] }));
       }
+
+      // 多分类：附加分类同理由关联表补一次，并在 JS 里拼成 [{id,name}] 方便后台直接渲染。
+      try {
+        const [categoryMap, nameMap] = await Promise.all([
+          getCategoryIdsBySiteIds(env, results.map(row => row.id)),
+          env.NAV_DB.prepare('SELECT id, catelog FROM category').all(),
+        ]);
+        const names = new Map(
+          (nameMap.results || []).map(row => [Number(row.id), row.catelog])
+        );
+
+        data = data.map(row => {
+          const ids = categoryMap.get(Number(row.id)) || [];
+          const merged = ids.length > 0 ? ids : (row.catelog_id ? [Number(row.catelog_id)] : []);
+          return {
+            ...row,
+            catelog_ids: merged,
+            categories: merged.map(id => ({ id, name: names.get(id) || `分类 #${id}` })),
+          };
+        });
+      } catch {
+        data = data.map(row => ({
+          ...row,
+          catelog_ids: row.catelog_id ? [Number(row.catelog_id)] : [],
+          categories: row.catelog_id ? [{ id: Number(row.catelog_id), name: row.catelog_name || '' }] : [],
+        }));
+      }
     }
 
     return jsonResponse({
@@ -115,12 +147,25 @@ export async function onRequestPost(context) {
     let sanitizedLogo = logoResult.value;
     const sanitizedDesc = descResult.value;
     const sortOrderValue = normalizeSortOrder(sort_order);
-    const isPrivateValue = is_private ? 1 : 0;
 
-    if (!catelogId) {
+    // 多分类：catelog_ids 的第一个是主分类，其余作为附加成员。
+    const rawCatelogIds = config.catelog_ids ?? config.catelogIds ?? catelogId;
+    const catIdsResult = normalizeCategoryIds(rawCatelogIds);
+    if (!catIdsResult.ok) return errorResponse(catIdsResult.message, 400);
+
+    const categoryIds = catIdsResult.value;
+    if (categoryIds.length === 0) {
       return errorResponse('Catelog is required', 400);
     }
+    const primaryCategoryId = categoryIds[0];
 
+    // 主分类必须存在；附加分类由 site_categories 的 INSERT ... SELECT 自动跳过不存在的 id。
+    const categoryResult = await env.NAV_DB.prepare('SELECT id FROM category WHERE id = ?').bind(primaryCategoryId).first();
+    if (!categoryResult) {
+      return errorResponse('Category not found.', 400);
+    }
+
+    const isPrivateValue = is_private ? 1 : 0;
 
     const urlKey = normalizeUrlKey(sanitizedUrl);
     const matches = await findSitesByUrlKeys(env.NAV_DB, [urlKey]);
@@ -129,23 +174,21 @@ export async function onRequestPost(context) {
     }
 
     sanitizedLogo = buildFaviconUrl(sanitizedUrl, sanitizedLogo, iconAPI);
-    const categoryResult = await env.NAV_DB.prepare('SELECT id FROM category WHERE id = ?').bind(catelogId).first();
 
-    if (!categoryResult) {
-      return errorResponse(`Category not found.`, 400);
-    }
-    
     const insert = await env.NAV_DB.prepare(`
       INSERT INTO sites (name, url, logo, desc, catelog_id, catelog_name, sort_order, is_private, url_key)
       SELECT ?, ?, ?, ?, id, catelog, ?, MAX(?, COALESCE(is_private, 0)), ?
       FROM category WHERE id = ?
     `).bind(sanitizedName, sanitizedUrl, sanitizedLogo, sanitizedDesc, sortOrderValue,
-      isPrivateValue, urlKey, catelogId).run();
+      isPrivateValue, urlKey, primaryCategoryId).run();
     if (insert.meta?.changes === 0) return errorResponse('Category not found or changed.', 409);
 
     const newSiteId = insert.meta?.last_row_id;
-    if (newSiteId && tagsResult.value.length > 0) {
-      await setTags(env, newSiteId, tagsResult.value);
+    if (newSiteId) {
+      await setSiteCategories(env, newSiteId, categoryIds);
+      if (tagsResult.value.length > 0) {
+        await setTags(env, newSiteId, tagsResult.value);
+      }
     }
 
     // 分类可能在预检后改变隐私状态；用全量标记避免按过期状态漏刷公开首页缓存。

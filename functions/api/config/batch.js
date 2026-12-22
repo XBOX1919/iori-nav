@@ -1,5 +1,6 @@
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
 import { addTagToSites, normalizeTags, purgeSiteRelations, removeTagFromSites } from '../../lib/site-tags';
+import { purgeSiteCategories, resetCategoriesForSites } from '../../lib/site-categories';
 
 async function findPrivateCategoriesForSites(env, idChunks) {
   const privateCategories = new Map();
@@ -130,6 +131,7 @@ export async function onRequestPost(context) {
       // 同步清掉标签与体检结果，否则标签计数和体检列表里会留下指向已删书签的行。
       try {
         await purgeSiteRelations(env, ids.map(Number).filter(Number.isFinite));
+        await purgeSiteCategories(env, ids.map(Number).filter(Number.isFinite));
       } catch { /* 关联表尚未创建时忽略 */ }
 
       await markHomeCacheDirty(env, 'all');
@@ -205,6 +207,10 @@ export async function onRequestPost(context) {
         const stillExists = await env.NAV_DB.prepare('SELECT id FROM category WHERE id = ?').bind(categoryId).first();
         if (!stillExists) return errorResponse('分类已变化，请刷新后重试', 409);
       }
+
+      // 移分类是「搬到这个分类」，所以把附加分类成员一并重置，避免旧分类里还留着它。
+      await resetCategoriesForSites(env, ids.map(Number).filter(Number.isFinite), Number(categoryId));
+
       await markHomeCacheDirty(env, 'all');
 
       return jsonResponse({

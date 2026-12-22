@@ -147,11 +147,16 @@
     const cardInitial = (safeName.charAt(0) || '站').toUpperCase();
     const privateIcon = getPrivateIcon(config);
     const logoHtml = getLogoHtml(config, safeName, cardInitial);
-    const tags = Array.isArray(config.tags) ? config.tags.filter(Boolean) : [];
-    const tagsHtml = tags.length === 0 ? '' : `
+
+    // 多分类：主分类沿用原来的灰色分类块，其余分类用浅蓝小字块，字号和高度保持一致。
+    const categoryList = Array.isArray(config.categories) && config.categories.length > 0
+      ? config.categories.map(item => item.name).filter(Boolean)
+      : (config.catelog_name ? [config.catelog_name] : []);
+    const extraCategoryNames = categoryList.slice(1, 4);
+    const extraCategoriesHtml = extraCategoryNames.length === 0 ? '' : `
       <div class="flex flex-wrap items-center gap-1 mt-1.5">
-        ${tags.slice(0, 4).map(tag => `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] bg-primary-50 text-primary-600 border border-primary-100">${window.escapeHTML(tag)}</span>`).join('')}
-        ${tags.length > 4 ? `<span class="text-[11px] text-gray-400">+${tags.length - 4}</span>` : ''}
+        ${extraCategoryNames.map(name => `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-primary-50 text-primary-600 border border-primary-100">${window.escapeHTML(name)}</span>`).join('')}
+        ${categoryList.length > 4 ? `<span class="text-[11px] text-gray-400">+${categoryList.length - 4}</span>` : ''}
       </div>`;
 
     card.className = 'site-card group cursor-pointer';
@@ -191,7 +196,7 @@
               <span class="inline-flex items-center px-2 py-0.5 mt-1.5 rounded-md text-xs font-medium bg-gray-100 text-gray-600">
                 ${safeCatalog}
               </span>
-              ${tagsHtml}
+              ${extraCategoriesHtml}
             </div>
           </div>
           <p class="mt-3 text-sm text-gray-500 leading-relaxed line-clamp-2 h-10" title="${descCell}">${descCell}</p>
@@ -256,12 +261,17 @@
     if (tagsInput) tagsInput.value = Array.isArray(config.tags) ? config.tags.join(', ') : '';
     document.getElementById('editBookmarkSortOrder').value = config.sort_order;
     document.getElementById('editBookmarkIsPrivate').checked = !!config.is_private;
+    const selectedCategories = Array.isArray(config.catelog_ids) && config.catelog_ids.length > 0
+      ? config.catelog_ids
+      : (config.catelog_id ? [Number(config.catelog_id)] : []);
+
     if (typeof window.renderCategoryChips === 'function') {
       window.renderCategoryChips(
         'editBookmarkCatelogWrapper',
         'editBookmarkCatelog',
         window.categoriesData || [],
-        config.catelog_id
+        selectedCategories,
+        { multi: true, idsInputId: 'editBookmarkCatelogIds' }
       );
     } else if (typeof window.createCascadingDropdown === 'function') {
       window.createCascadingDropdown('editBookmarkCatelogWrapper', 'editBookmarkCatelog', window.categoriesTree, config.catelog_id);
