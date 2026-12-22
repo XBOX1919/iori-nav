@@ -152,18 +152,3 @@ export async function purgeSiteCategories(env, siteIds) {
     console.warn('site_categories purge skipped:', error?.message || error);
   }
 }
-
-/** 校验分类 id 是否都存在，返回存在的集合。 */
-export async function findExistingCategoryIds(env, categoryIds) {
-  const ids = [...new Set((categoryIds || []).map(Number).filter(Number.isFinite))];
-  const existing = new Set();
-  if (ids.length === 0) return existing;
-
-  const placeholders = ids.map(() => '?').join(',');
-  const { results = [] } = await env.NAV_DB.prepare(
-    `SELECT id FROM category WHERE id IN (${placeholders})`
-  ).bind(...ids).all();
-
-  results.forEach(row => existing.add(Number(row.id)));
-  return existing;
-}

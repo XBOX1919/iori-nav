@@ -7,11 +7,27 @@
 ## [未发布]
 
 ### 新增
+- **多分类书签**：一条书签可挂多个分类（`site_categories` 关联表，最多 8 个），主分类仍是 `sites.catelog_id`，老数据零迁移；后台用多选分类块，第一个为主分类，点 `★` 可改
+- **链接体检**：国外（Worker）+ 国内（浏览器）双视角探测，`404/410/DNS 失败` 自动标红，后台可按死链 / 可疑 / 拒绝访问筛选并批量删除、移动分类、忽略体检
 - 导出支持**浏览器书签格式**：`GET /api/config/export?format=html&include_private=false` 生成 Netscape 书签文件，分类层级变成文件夹，Chrome / Edge / Firefox 可直接导入收藏夹；后台「导出」弹窗新增格式选择
 - 书签导出会过滤非 `http(s)` 链接与站内相对图标地址，环形分类父级自动提到根目录，不会丢数据
 - `test/bookmark-html-export.test.mjs`：5 项用例覆盖文件头、层级嵌套、转义、异常数据与图标过滤
 
+### 变更
+- 标签 UI 下线：原「标签」页签改为「链接体检」，脚本 `admin-tags.js` → `admin-health.js`；标签只保留为系统标记（`死链` / `忽略体检`），分组职责交给多分类
+- 卡片上的死链标记改为体检结果驱动（`site_health.level='dead'`），不再依赖标签写入是否成功
+- 探测 404/410 时增加 GET 复核，避免把「禁止 HEAD」的正常站点误判成死链
+- `public/css/tailwind.min.css` 重新编译（此前是旧产物，缺失 `gap-1.5`、`px-2.5` 等工具类）
+- `HOME_CACHE_VERSION` 升至 `v57`
+
+### 清理
+- 删除未再使用的历史素材 `image/`（11 张截图，约 20MB）与 `other/icon-worker.js`
+- 删除 `functions/lib/site-categories.js` 中从未被调用的 `findExistingCategoryIds`
+- 删除体检面板里残留的标签云、标签筛选、创建标签等死代码（约 170 行）
+
 ### 文档
+- `AGENTS.md` 新增「改动入口地图」：按需求（首页 / 后台 / 分类 / 体检 / 同步 / 设置 / 迁移）列出该改哪个文件、连带要改什么、交付前自检命令，以及已废弃概念清单
+- 新增 `docs/09-多分类与链接体检.md`，README 文档索引与功能表同步更新
 - 重构文档体系：根目录只保留 `README.md`，其余拆分为 `docs/01`–`docs/08` 编号中文文档
 - 新增 `CHANGELOG.md`、`.gitattributes`、`.editorconfig`
 - `部署与优化说明.md` 内容整合进 `docs/07-优化说明与回滚.md`

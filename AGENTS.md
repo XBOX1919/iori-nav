@@ -32,6 +32,36 @@ iori-nav/
 └── wrangler.toml           # 本地开发配置（已 gitignore）
 ```
 
+## 改动入口地图（先看这里，再动手）
+
+| 想改什么 | 从这里下手 | 连带要改 / 注意 |
+| :--- | :--- | :--- |
+| 首页长相、卡片布局 | `functions/index.js`（SSR 拼装）+ `functions/lib/card-model.js`、`card-renderer.js` | 改完必须升 `HOME_CACHE_VERSION`，否则线上还是旧页面 |
+| 后台某个页签 | `public/admin/index.html`（结构）+ `public/js/admin-*.js`（逻辑） | 改完跑 `node scripts/update-versions.js` |
+| 分类增删改 / 多分类 | `functions/api/categories/*`、`functions/lib/category-write.js`、`functions/lib/site-categories.js` | 主分类仍存在 `sites.catelog_id`，附加分类在 `site_categories` 表 |
+| 链接体检 / 死链标红 | `functions/api/health/*`、`functions/lib/link-health.js`、`public/js/admin-health.js` | 死链判定在 `link-health.classifyStatus`；卡片红标由 `/api/config` 的 `is_dead` 驱动 |
+| 标签（内部标记） | `functions/lib/site-tags.js` | 只服务「死链 / 忽略体检」两个系统标记，**前端不再有标签管理界面** |
+| 书签导入导出 | `functions/api/config/import.js`、`export.js`、`functions/lib/bookmark-*.js` | 兼容 Chrome HTML 与项目 JSON |
+| 浏览器扩展同步 | `functions/api/sync/*`、`functions/lib/bookmark-sync-*.js` | 授权码鉴权在 `bookmark-sync-auth.js`，删除保护在 `bookmark-sync-delete-guard.js` |
+| 设置项 / 主题 | `functions/api/settings.js`、`functions/lib/settings-parser.js`、`public/js/admin-settings-*.js` | 新增设置项要同时补默认值与后台表单 |
+| 数据表结构 | `functions/lib/schema-migration.js` + `functions/constants.js` 的 `SCHEMA_VERSION` | 必须递增版本号，旧库才会自动补列 |
+| 缓存 / 失效策略 | `functions/_middleware.js`、`functions/constants.js` | 首页 KV 缓存键带版本号与代次（generation） |
+
+### 交付前自检（每次改代码都跑）
+
+```bash
+npm run check          # 语法 + 扩展一致性 + 全部单测
+node scripts/update-versions.js   # 改过 public/js|css 必跑
+```
+
+> 改过 `public/css/tailwind.css`、或在 JS 里新用了 Tailwind 工具类 → 先 `npx tailwindcss -i ./public/css/tailwind.css -o ./public/css/tailwind.min.css --minify`，否则线上这些类根本不存在（会出现「块没底色、文字粘在一起」的假样式 bug）。
+
+### 已废弃的概念（不要恢复）
+
+- **标签管理 UI**：标签页签已改成「链接体检」，标签只作为系统内部标记（`死链`、`忽略体检`）存在；书签的分组职责由**多分类**承担。
+- **`DISPLAY_CATEGORY` 变量**：代码不再读取。
+- 旧的分类下拉框：已由多选分类块（`public/js/admin-category-chips.js`）取代。
+
 ## 开发命令
 
 ```bash

@@ -1,5 +1,5 @@
-// public/js/admin-tags.js
-// 后台「标签 · 体检」面板：标签总览 + 死链体检（国外视角由 Worker 探测，国内视角由本机浏览器探测）。
+// public/js/admin-health.js
+// 后台「链接体检」面板：国外视角由 Worker 探测，国内视角由本机浏览器探测。
 // 纯原生实现，不依赖框架；所有用户数据一律走 textContent / 转义后插入。
 (function () {
   const LEVELS = {
@@ -25,11 +25,9 @@
     loading: false,
     running: false,
     rows: [],
-    tags: [],
     categories: [],
     selected: new Set(),
     filter: 'all',
-    tagFilter: '',
   };
 
   const el = {};
@@ -121,19 +119,15 @@
         </div>
       </div>
 
-      <div id="admin-tags-toast" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2" style="pointer-events:none;"></div>
+      <div id="admin-health-toast" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2" style="pointer-events:none;"></div>
     `;
 
-    el.cloud = el.root.querySelector('#tag-cloud');
     el.rows = el.root.querySelector('#health-rows');
     el.filters = el.root.querySelector('#health-filters');
-    el.tagHint = el.root.querySelector('#tag-filter-hint');
     el.bulk = el.root.querySelector('#health-bulk');
     el.selectedCount = el.root.querySelector('#health-selected-count');
     el.progress = el.root.querySelector('#health-progress');
-    el.toast = el.root.querySelector('#admin-tags-toast');
-    el.createInput = el.root.querySelector('#tag-create-input');
-    el.createHint = el.root.querySelector('#tag-create-hint');
+    el.toast = el.root.querySelector('#admin-health-toast');
 
     el.root.querySelector('#health-run').addEventListener('click', () => runCheck(false));
     el.root.querySelector('#health-run-both').addEventListener('click', () => runCheck(true));
@@ -144,14 +138,6 @@
       renderRows();
       renderBulkBar();
     });
-
-    if (el.createInput) {
-      el.createInput.addEventListener('keydown', event => {
-        if (event.key !== 'Enter') return;
-        event.preventDefault();
-        createTag(el.createInput.value.trim());
-      });
-    }
 
     renderFilters();
   }
@@ -187,99 +173,6 @@
     });
   };
 
-  // ---------- 标签 ----------
-
-  function renderTagCloud() {
-    if (!el.cloud) return;
-    if (state.tags.length === 0) {
-      el.cloud.innerHTML = '<span class="text-sm text-gray-400">还没有任何标签</span>';
-      return;
-    }
-
-    el.cloud.innerHTML = state.tags.map(item => {
-      const active = state.tagFilter && state.tagFilter.toLowerCase() === String(item.tag).toLowerCase();
-      const chipCls = active
-        ? 'px-3 py-1 rounded-full bg-primary-600 text-white text-sm'
-        : 'px-3 py-1 rounded-full bg-primary-50 text-primary-700 text-sm';
-      const countCls = active ? 'text-primary-100 text-xs' : 'text-primary-400 text-xs';
-      return `
-      <span class="inline-flex items-center gap-1 ${chipCls}">
-        <button data-tag="${esc(item.tag)}" class="hover:underline">${esc(item.tag)}</button>
-        <span class="${countCls}">${Number(item.count)}</span>
-        <button data-remove="${esc(item.tag)}" class="opacity-60 hover:opacity-100 hover:text-red-600 ml-1" title="从所有书签上删除这个标签">×</button>
-      </span>`;
-    }).join('');
-
-    el.cloud.querySelectorAll('button[data-tag]').forEach(button => {
-      button.addEventListener('click', () => {
-        // 点标签 = 只看带这个标签的书签，避免「点一下就批量加标」这种容易误操作的行为
-        const tag = button.dataset.tag;
-        state.tagFilter = state.tagFilter === tag ? '' : tag;
-        state.selected.clear();
-        renderTagCloud();
-        renderTagFilterHint();
-        loadRows();
-      });
-    });
-
-    el.cloud.querySelectorAll('button[data-remove]').forEach(button => {
-      button.addEventListener('click', async () => {
-        const tag = button.dataset.remove;
-        if (!window.confirm(`确定从所有书签上删除标签「${tag}」？`)) return;
-        try {
-          const result = await api(`/api/tags?tag=${encodeURIComponent(tag)}`, { method: 'DELETE' });
-          notify(result?.message || '标签已删除', 'success');
-          await loadTags();
-        } catch (error) {
-          notify(error.message, 'error');
-        }
-      });
-    });
-  }
-
-  function renderTagFilterHint() {
-    if (!el.tagHint) return;
-    if (!state.tagFilter) {
-      el.tagHint.innerHTML = '';
-      return;
-    }
-
-    el.tagHint.innerHTML = `
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-50 text-primary-700 text-sm">
-        只看标签：<b>${esc(state.tagFilter)}</b>
-        <button id="tag-filter-clear" class="opacity-60 hover:opacity-100 hover:text-red-600">×</button>
-      </div>`;
-
-    el.tagHint.querySelector('#tag-filter-clear').addEventListener('click', () => {
-      state.tagFilter = '';
-      renderTagFilterHint();
-      renderTagCloud();
-      loadRows();
-    });
-  }
-
-  async function createTag(name) {
-    if (!name) return;
-    if (state.selected.size === 0) {
-      notify('请先在下方列表勾选要加标签的书签', 'error');
-      return;
-    }
-    await applyTagToSelection('add_tag', name);
-    if (el.createInput) el.createInput.value = '';
-  }
-
-  // ---------- 数据加载 ----------
-
-  async function loadTags() {
-    try {
-      const result = await api('/api/tags');
-      state.tags = Array.isArray(result?.data) ? result.data : [];
-      renderTagCloud();
-    } catch (error) {
-      notify(`标签加载失败：${error.message}`, 'error');
-    }
-  }
-
   async function loadCategories() {
     try {
       const result = await api('/api/categories');
@@ -293,11 +186,9 @@
   async function loadRows() {
     el.rows.innerHTML = '<tr><td colspan="6" class="px-3 py-6 text-center text-gray-400">加载中…</td></tr>';
 
-    const tagQuery = state.tagFilter ? `&tag=${encodeURIComponent(state.tagFilter)}` : '';
-
     const [serverRes, browserRes] = await Promise.all([
-      api(`/api/health?scope=server&limit=500${tagQuery}`).catch(() => null),
-      api(`/api/health?scope=browser&limit=500${tagQuery}`).catch(() => null),
+      api('/api/health?scope=server&limit=500').catch(() => null),
+      api('/api/health?scope=browser&limit=500').catch(() => null),
     ]);
 
     const browserMap = new Map();
@@ -401,42 +292,17 @@
     return result;
   }
 
-  async function applyTagToSelection(action, tag) {
-    const ids = [...state.selected];
-    const verb = action === 'add_tag' ? '添加' : '移除';
-
-    if (ids.length === 0) {
-      notify('请先勾选书签', 'error');
-      return;
-    }
-    if (!tag) {
-      notify('标签不能为空', 'error');
-      return;
-    }
-
-    // 批量操作前把范围说清楚，避免「只改一个却影响一片」
-    if (!window.confirm(`即将给 ${ids.length} 条书签${verb}标签「${tag}」，确认？`)) return;
-
-    try {
-      await runBatch(action, ids, { tag });
-      notify(`已为 ${ids.length} 条书签${verb}标签「${tag}」`, 'success');
-      state.selected.clear();
-      await Promise.all([loadTags(), loadRows()]);
-    } catch (error) {
-      notify(error.message, 'error');
-    }
-  }
-
   async function handleBulk(action) {
     const ids = [...state.selected];
     if (ids.length === 0) return;
 
     if (action === 'ignore') {
       try {
+        // 「忽略体检」用系统标记实现：下次体检跳过他，并摘掉已有的死链标记
         await runBatch('add_tag', ids, { tag: '忽略体检' });
         await runBatch('remove_tag', ids, { tag: '死链' });
-        notify(`已把 ${ids.length} 条设为忽略体检，并摘掉死链标签`, 'success');
-        await Promise.all([loadTags(), loadRows()]);
+        notify(`已把 ${ids.length} 条设为忽略体检，并摘掉死链标记`, 'success');
+        await loadRows();
       } catch (error) {
         notify(error.message, 'error');
       }
@@ -448,17 +314,10 @@
       try {
         await runBatch('delete', ids, {});
         notify(`已删除 ${ids.length} 条书签`, 'success');
-        await Promise.all([loadTags(), loadRows()]);
+        await loadRows();
       } catch (error) {
         notify(error.message, 'error');
       }
-      return;
-    }
-
-    if (action === 'add_tag' || action === 'remove_tag') {
-      const tag = window.prompt(action === 'add_tag' ? '要添加的标签名：' : '要移除的标签名：');
-      if (tag === null) return;
-      await applyTagToSelection(action, tag.trim());
       return;
     }
 
@@ -546,8 +405,8 @@
     if (state.running) return;
     state.running = true;
 
-    const autoTagInput = el.root.querySelector('#health-autotag');
-    const autoTag = autoTagInput ? autoTagInput.checked : true;
+    // 确认死链（404/410/DNS 失败）总是自动标红，不再提供开关
+    const autoTag = true;
 
     let afterId = 0;
     let total = 0;
@@ -579,7 +438,7 @@
 
       el.progress.textContent = `完成：共 ${total} 条，确认死链 ${dead} 条`;
       notify(`体检完成，共 ${total} 条${autoTag ? '，死链已标红' : ''}`, 'success');
-      await Promise.all([loadTags(), loadRows()]);
+      await loadRows();
       // 同步刷一次书签卡片，让「死链」红标立刻出现
       if (typeof window.fetchConfigs === 'function') window.fetchConfigs();
     } catch (error) {
@@ -598,12 +457,11 @@
 
     state.loading = true;
     try {
-      if (!el.root) el.root = document.getElementById('tagsPanelRoot');
+      if (!el.root) el.root = document.getElementById('healthPanelRoot');
       if (!el.root) return;
 
       renderShell();
-      await Promise.all([loadTags(), loadCategories()]);
-      renderTagFilterHint();
+      await loadCategories();
       await loadRows();
       state.loaded = true;
     } finally {
@@ -611,5 +469,5 @@
     }
   }
 
-  window.AdminTags = { load, refresh: () => load(true) };
+  window.AdminHealth = { load, refresh: () => load(true) };
 })();
