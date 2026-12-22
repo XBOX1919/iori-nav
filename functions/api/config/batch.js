@@ -1,4 +1,5 @@
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
+import { addTagToSites, normalizeTags, purgeSiteRelations, removeTagFromSites } from '../../lib/site-tags';
 
 async function findPrivateCategoriesForSites(env, idChunks) {
   const privateCategories = new Map();
@@ -125,11 +126,54 @@ export async function onRequestPost(context) {
       });
 
       await env.NAV_DB.batch(statements);
+
+      // 同步清掉标签与体检结果，否则标签计数和体检列表里会留下指向已删书签的行。
+      try {
+        await purgeSiteRelations(env, ids.map(Number).filter(Number.isFinite));
+      } catch { /* 关联表尚未创建时忽略 */ }
+
       await markHomeCacheDirty(env, 'all');
       
       return jsonResponse({
         code: 200,
         message: `成功删除 ${ids.length} 条项目`
+      });
+
+    } else if (action === 'add_tag' || action === 'remove_tag') {
+      const tagResult = normalizeTags(payload?.tag ?? payload?.tags);
+      if (!tagResult.ok) return errorResponse(tagResult.message, 400);
+
+      const tags = tagResult.value;
+      if (tags.length === 0) return errorResponse('请提供要操作的标签', 400);
+
+      // 先确认这些 id 真实存在，避免给已删除的书签写进孤儿标签行。
+      const existingIds = [];
+      for (const chunk of chunks) {
+        const placeholders = chunk.map(() => '?').join(',');
+        const { results = [] } = await env.NAV_DB.prepare(
+          `SELECT id FROM sites WHERE id IN (${placeholders})`
+        ).bind(...chunk).all();
+        results.forEach(row => existingIds.push(Number(row.id)));
+      }
+
+      if (existingIds.length === 0) {
+        return errorResponse('目标书签不存在，请刷新后重试', 404);
+      }
+
+      for (const tag of tags) {
+        if (action === 'add_tag') {
+          await addTagToSites(env, existingIds, tag);
+        } else {
+          await removeTagFromSites(env, existingIds, tag);
+        }
+      }
+
+      await markHomeCacheDirty(env, 'all');
+
+      const verb = action === 'add_tag' ? '添加' : '移除';
+      return jsonResponse({
+        code: 200,
+        message: `已为 ${existingIds.length} 条项目${verb}标签：${tags.join('、')}`
       });
 
     } else if (action === 'update_category') {

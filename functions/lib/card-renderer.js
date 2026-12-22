@@ -48,6 +48,7 @@ export function renderSiteCards(sites, settings) {
               <div class="flex-1 min-w-0">
                 <h3 class="${config.titleClass}" title="${card.nameHtml}">${card.nameHtml}</h3>
                 ${categoryHtml}
+                ${config.hideCategory ? '' : card.tagsHtml}
               </div>
             </div>
             ${descHtml}

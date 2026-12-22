@@ -10,6 +10,7 @@ import { buildCardHydrationState } from './lib/card-model';
 import { ensureSchemaReady } from './lib/schema-migration';
 import { resolveWallpaperUrl } from './lib/wallpaper-defaults';
 import { withD1Retry } from './lib/db-retry';
+import { getTagsBySiteIds } from './lib/site-tags';
 
 // 首页兜底快照：数据库抖动 / 免费额度打满 / 渲染查询失败时，用它保证页面仍可打开。
 // 只读不写失败不影响主流程，读不到就交给上层按原来的错误路径处理。
@@ -43,6 +44,18 @@ async function getTemplateHtml(env, requestUrl) {
   const res = await env.ASSETS.fetch(new URL('/index.html', requestUrl));
   cachedTemplateHtml = await res.text();
   return cachedTemplateHtml;
+}
+
+// 背景图地址的白名单：http(s) 绝对地址，或站内根路径（默认壁纸就是 /img/wallpaper-default.jpg）。
+// sanitizeUrl 只放行绝对地址，直接用会把默认壁纸过滤成空、整页退化成纯色底。
+// 这里仍然挡掉 //evil.com（协议相对）与任何带协议的非 http(s) 伪协议。
+function sanitizeBackgroundUrl(url) {
+  const value = String(url || '').trim();
+  if (!value) return '';
+  if (value.startsWith('/') && !value.startsWith('//')) {
+    return /^\/[\w\-./%?=&+~]*$/.test(value) ? value : '';
+  }
+  return sanitizeUrl(value);
 }
 
 function getThemeClasses(isCustomWallpaper) {
@@ -213,6 +226,17 @@ export async function onRequest(context) {
 
   // === 5. 处理站点结果 ===
   let allSites = sitesResult.results || [];
+
+  // 卡片要展示标签：按 id 批量补一次。标签表还没建或读取失败时按空数组渲染，
+  // 首页不能因为标签而打不开。
+  if (allSites.length > 0) {
+    try {
+      const tagMap = await getTagsBySiteIds(env, allSites.map(site => site.id));
+      allSites = allSites.map(site => ({ ...site, tags: tagMap.get(Number(site.id)) || [] }));
+    } catch {
+      allSites = allSites.map(site => ({ ...site, tags: [] }));
+    }
+  }
 
   function resolveCatalogId(catalogValue, options = {}) {
     const value = String(catalogValue || '').trim();
@@ -414,7 +438,7 @@ export async function onRequest(context) {
   }
 
   // 背景层 HTML
-  const safeWallpaperUrl = sanitizeUrl(resolvedWallpaperUrl);
+  const safeWallpaperUrl = sanitizeBackgroundUrl(resolvedWallpaperUrl);
   const defaultBgColor = '#fdf8f3';
   let bgLayerHtml = '';
   if (safeWallpaperUrl) {

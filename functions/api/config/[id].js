@@ -3,6 +3,7 @@ import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, 
 import { buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
+import { getTagsBySiteIds, normalizeTags, purgeSiteRelations, setTags } from '../../lib/site-tags';
 
 
 export async function onRequestGet(context) {
@@ -19,10 +20,16 @@ export async function onRequestGet(context) {
   if (config.is_private && !(await isAdminAuthenticated(request, env))) {
     return errorResponse('config not found', 404);
   }
-  
+
+  let tags = [];
+  try {
+    const tagMap = await getTagsBySiteIds(env, [config.id]);
+    tags = tagMap.get(Number(config.id)) || [];
+  } catch { /* 标签表尚未创建时按空标签返回，不影响主数据 */ }
+
   return jsonResponse({
     code: 200,
-    data: config
+    data: { ...config, tags }
   });
 }
 
@@ -54,6 +61,11 @@ export async function onRequestPut(context) {
 
     const descResult = normalizeBookmarkDesc(desc, { nullIfEmpty: true });
     if (!descResult.ok) return errorResponse(descResult.message, 400);
+
+    // tags 未出现在请求体时不改动已有标签（兼容旧调用方与扩展同步）。
+    const tagsProvided = Object.prototype.hasOwnProperty.call(config, 'tags');
+    const tagsResult = tagsProvided ? normalizeTags(config.tags) : { ok: true, value: null };
+    if (!tagsResult.ok) return errorResponse(tagsResult.message, 400);
 
     const sanitizedName = nameResult.value;
     const sanitizedUrl = urlResult.value;
@@ -100,6 +112,10 @@ export async function onRequestPut(context) {
       sortOrderValue, finalIsPrivate, ...(isUrlChanged ? [sanitizedUrl, urlKey] : []), id, existing.url, catelog_id).run();
     if (update.meta?.changes === 0) return errorResponse('书签已变化，请刷新后重试', 409);
 
+    if (tagsResult.value !== null) {
+      await setTags(env, id, tagsResult.value);
+    }
+
     const dirtyScope = (existing.is_private === 1 && finalIsPrivate === 1) ? 'private' : 'all';
     await markHomeCacheDirty(env, dirtyScope);
 
@@ -129,6 +145,11 @@ export async function onRequestDelete(context) {
     }
 
     const del = await env.NAV_DB.prepare('DELETE FROM sites WHERE id = ?').bind(id).run();
+
+    // 关联表不留孤儿行，否则删掉的死链会一直被统计进标签计数。
+    try {
+      await purgeSiteRelations(env, [id]);
+    } catch { /* 关联表不存在时忽略 */ }
 
     await markHomeCacheDirty(env, existing.is_private ? 'private' : 'all');
 

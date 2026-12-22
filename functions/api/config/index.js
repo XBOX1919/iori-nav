@@ -3,6 +3,7 @@ import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, 
 import { escapeLikePattern, buildFaviconUrl, normalizeUrlKey, parsePagination } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
+import { getTagsBySiteIds, normalizeTags, setTags } from '../../lib/site-tags';
 
 const MAX_CONFIG_SEARCH_KEYWORD_LENGTH = 100;
 const MAX_PUBLIC_PAGE_SIZE = 200;
@@ -58,9 +59,21 @@ export async function onRequestGet(context) {
     ]);
     const total = countResult ? countResult.total : 0;
 
+    // 标签走独立表：这里只追加一次按 id 批量取标签的查询，再在 JS 里合并，
+    // 不动上面的主查询，避免影响已有的分页/搜索/隐私过滤语义。
+    let data = results;
+    if (results.length > 0) {
+      try {
+        const tagMap = await getTagsBySiteIds(env, results.map(row => row.id));
+        data = results.map(row => ({ ...row, tags: tagMap.get(Number(row.id)) || [] }));
+      } catch {
+        data = results.map(row => ({ ...row, tags: [] }));
+      }
+    }
+
     return jsonResponse({
       code: 200,
-      data: results,
+      data,
       total,
       page,
       pageSize
@@ -94,6 +107,9 @@ export async function onRequestPost(context) {
     const descResult = normalizeBookmarkDesc(desc, { nullIfEmpty: true });
     if (!descResult.ok) return errorResponse(descResult.message, 400);
 
+    const tagsResult = normalizeTags(config.tags);
+    if (!tagsResult.ok) return errorResponse(tagsResult.message, 400);
+
     const sanitizedName = nameResult.value;
     const sanitizedUrl = urlResult.value;
     let sanitizedLogo = logoResult.value;
@@ -126,6 +142,11 @@ export async function onRequestPost(context) {
     `).bind(sanitizedName, sanitizedUrl, sanitizedLogo, sanitizedDesc, sortOrderValue,
       isPrivateValue, urlKey, catelogId).run();
     if (insert.meta?.changes === 0) return errorResponse('Category not found or changed.', 409);
+
+    const newSiteId = insert.meta?.last_row_id;
+    if (newSiteId && tagsResult.value.length > 0) {
+      await setTags(env, newSiteId, tagsResult.value);
+    }
 
     // 分类可能在预检后改变隐私状态；用全量标记避免按过期状态漏刷公开首页缓存。
     await markHomeCacheDirty(env, 'all');

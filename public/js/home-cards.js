@@ -308,6 +308,7 @@
               <div class="flex-1 min-w-0">
                 <h3 class="${cardConfig.titleClass}" title="${site.nameHtml}">${site.nameHtml}</h3>
                 ${categoryHtml}
+                ${cardConfig.hideCategory ? '' : (site.tagsHtml || '')}
               </div>
             </div>
             ${descHtml}

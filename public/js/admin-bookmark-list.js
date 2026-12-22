@@ -245,6 +245,8 @@
     document.getElementById('editBookmarkUrl').value = config.url;
     document.getElementById('editBookmarkLogo').value = config.logo;
     document.getElementById('editBookmarkDesc').value = config.desc;
+    const tagsInput = document.getElementById('editBookmarkTags');
+    if (tagsInput) tagsInput.value = Array.isArray(config.tags) ? config.tags.join(', ') : '';
     document.getElementById('editBookmarkSortOrder').value = config.sort_order;
     document.getElementById('editBookmarkIsPrivate').checked = !!config.is_private;
     window.createCascadingDropdown('editBookmarkCatelogWrapper', 'editBookmarkCatelog', window.categoriesTree, config.catelog_id);

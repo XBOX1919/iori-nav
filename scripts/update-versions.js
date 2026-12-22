@@ -61,6 +61,7 @@ const HTML_FILES = {
     { file: 'public/js/admin-categories.js', pattern: /\/js\/admin-categories\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-bookmarks.js', pattern: /\/js\/admin-bookmarks\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-batch.js', pattern: /\/js\/admin-batch\.js\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/js/admin-tags.js', pattern: /\/js\/admin-tags\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-settings-defaults.js', pattern: /\/js\/admin-settings-defaults\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/wallpaper-defaults.js', pattern: /\/js\/wallpaper-defaults\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-settings-form.js', pattern: /\/js\/admin-settings-form\.js\?v=[a-zA-Z0-9]+/ },

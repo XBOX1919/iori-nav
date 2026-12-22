@@ -84,10 +84,10 @@ test('home uses style default wallpaper when custom wallpaper is empty', async (
 
   assert.match(style1Html, /src="https:\/\/img\.peapix\.com\/dc6e559cacb14f9c83b46d5a7f189bab_1920\.jpg"/);
   assert.match(style2Html, /src="https:\/\/img\.peapix\.com\/1f4688b7a0d64bda9c508f9498b04f49_1920\.jpg"/);
-  assert.match(style3Html, /src="https:\/\/main\.ssss\.nyc\.mn\/background\.webp"/);
+  assert.match(style3Html, /src="\/img\/wallpaper-default\.jpg"/);
   assert.match(style3Html, /custom-wallpaper/);
   assert.match(customHtml, /src="https:\/\/example\.com\/custom-bg\.jpg"/);
-  assert.doesNotMatch(customHtml, /main\.ssss\.nyc\.mn\/background\.webp/);
+  assert.doesNotMatch(customHtml, /\/img\/wallpaper-default\.jpg/);
 });
 
 test('home wallpaper blur depends only on intensity and defaults to off', async () => {

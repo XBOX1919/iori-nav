@@ -22,6 +22,8 @@
           window.fetchPendingConfigs?.();
         } else if (tab === 'graph') {
           window.AdminGraph?.load?.(true);
+        } else if (tab === 'tags') {
+          window.AdminTags?.load?.();
         }
       });
     });

@@ -77,6 +77,13 @@ export function buildCardViewModel(site) {
   const normalizedLogo = sanitizeLogoSrc(site?.logo);
   const rawCatalog = site?.catelog_name || site?.catelog || '未分类';
   const rawDesc = site?.desc || '暂无描述';
+  const tags = Array.isArray(site?.tags) ? site.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [];
+
+  // 卡片上最多露 3 个标签，其余的靠 title 提示，避免小卡片被标签挤满。
+  const visibleTags = tags.slice(0, 3);
+  const tagsHtml = visibleTags
+    .map(tag => `<span class="site-tag inline-flex items-center px-2 py-0.5 mt-1 mr-1 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">${escapeHTML(tag)}</span>`)
+    .join('');
 
   return {
     id: site?.id,
@@ -90,6 +97,9 @@ export function buildCardViewModel(site) {
     cardInitialHtml: escapeHTML((rawName.trim().charAt(0) || '站').toUpperCase()),
     hasValidUrl: Boolean(normalizedUrl),
     hasDesc: Boolean(site?.desc),
+    tags,
+    tagsHtml,
+    hasTags: tags.length > 0,
   };
 }
 

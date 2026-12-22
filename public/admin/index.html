@@ -441,6 +441,10 @@
             </button>
           </div>
           <div class="form-group">
+            <label for="editBookmarkTags">标签(可选):</label>
+            <input type="text" name="tags" id="editBookmarkTags" placeholder="多个标签用逗号分隔，例如：工具, AI" />
+          </div>
+          <div class="form-group">
             <label for="editBookmarkCatelog">分类:</label>
             <div id="editBookmarkCatelogWrapper" class="custom-dropdown-wrapper w-full"></div>
             <input type="hidden" id="editBookmarkCatelog" name="catelog_id" required>
@@ -1534,6 +1538,13 @@
         <button class="tab-button" data-tab="pending">待审核列表</button>
         <button class="tab-button" data-tab="categories">分类列表</button>
         <button class="tab-button" data-tab="graph">关系图谱</button>
+        <button class="tab-button" data-tab="tags">标签 · 体检</button>
+      </div>
+
+      <div id="tags" class="tab-content">
+        <div id="tagsPanelRoot">
+          <!-- 由 /js/admin-tags.js 渲染 -->
+        </div>
       </div>
 
       <div id="config" class="tab-content active">
@@ -1819,13 +1830,14 @@
   <script src="/js/admin-pending.js?v=6873bde3"></script>
   <script src="/js/home-graph-engine.js?v=805c7dfa"></script>
   <script src="/js/admin-graph.js?v=d130034e"></script>
-  <script src="/js/admin-tabs.js?v=a52bd6f3"></script>
+  <script src="/js/admin-tabs.js?v=a98b4269"></script>
   <script src="/js/admin-bookmark-privacy.js?v=306f5fdb"></script>
   <script src="/js/admin.js?v=39f7ce60"></script>
   <script src="/js/admin-categories.js?v=aa436f47"></script>
   <script src="/js/admin-bookmarks.js?v=050f96b1"></script>
   <script src="/js/admin-batch.js?v=db576dfe"></script>
-  <script src="/js/wallpaper-defaults.js?v=b65f42d1"></script>
+  <script src="/js/admin-tags.js?v=ef8e99c0"></script>
+  <script src="/js/wallpaper-defaults.js?v=7fd54b09"></script>
   <script src="/js/admin-settings-defaults.js?v=8e2f809b"></script>
   <script src="/js/admin-settings-form.js?v=4d7ac350"></script>
   <script src="/js/admin-settings-core.js?v=789e4cff"></script>
