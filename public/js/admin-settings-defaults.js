@@ -61,6 +61,7 @@
     'card_desc_font',
     'card_desc_size',
     'card_desc_color',
+    'card_icon_size',
     'mobile_layout_frosted_glass_intensity',
     'mobile_layout_grid_cols',
     'mobile_layout_card_style',
@@ -72,6 +73,7 @@
     'mobile_card_desc_font',
     'mobile_card_desc_size',
     'mobile_card_desc_color',
+    'mobile_card_icon_size',
   ];
 
   // 空串是有效值而非「回退默认」，服务端给什么就是什么。
@@ -151,6 +153,7 @@
       card_desc_font: '',
       card_desc_size: '14',
       card_desc_color: '',
+      card_icon_size: '',
       mobile_layout_hide_desc: true,
       mobile_layout_hide_links: true,
       mobile_layout_hide_category: false,
@@ -168,6 +171,7 @@
       mobile_card_desc_font: '',
       mobile_card_desc_size: '11',
       mobile_card_desc_color: '',
+      mobile_card_icon_size: '',
       webdav_url: '',
       webdav_username: '',
       webdav_password: '',

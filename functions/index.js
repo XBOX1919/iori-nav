@@ -332,25 +332,55 @@ export async function onRequest(context) {
     : renderEmptyState(categories.length, S.home_hide_admin);
 
   // === 11. 计算 Grid 列数 ===
-  const getMobileGridClass = (cols) => {
-    if (cols === '1') return 'grid-cols-1';
-    if (cols === '3') return 'grid-cols-3';
-    if (cols === '4') return 'grid-cols-4';
-    return 'grid-cols-2';
+  // 列数可自定义（桌面 2–12，手机 1–6）。这里把每档列数的完整 Tailwind 类写死成常量表，
+  // 一是保证 tailwind.config 能扫到（不然任意列数的类不会生成），二是保持窄屏自动降级：
+  // md（≥768px）最多 3 列、lg（≥1024px）最多 5 列、xl（≥1280px）才用满配置的列数。
+  const DESKTOP_GRID_CLASS_MAP = {
+    '1': 'md:grid-cols-1 lg:grid-cols-1 xl:grid-cols-1',
+    '2': 'md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2',
+    '3': 'md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3',
+    '4': 'md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4',
+    '5': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-5',
+    '6': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6',
+    '7': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7',
+    '8': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-8',
+    '9': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9',
+    '10': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-10',
+    '11': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-11',
+    '12': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-12',
   };
-  const getDesktopGridClass = (cols) => {
-    if (cols === '5') return 'md:grid-cols-3 lg:grid-cols-5';
-    if (cols === '6') return 'md:grid-cols-3 lg:grid-cols-5 min-[1200px]:grid-cols-6';
-    if (cols === '7') return 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7';
-    return 'md:grid-cols-3 lg:grid-cols-4';
+  const MOBILE_GRID_CLASS_MAP = {
+    '1': 'grid-cols-1',
+    '2': 'grid-cols-2',
+    '3': 'grid-cols-3',
+    '4': 'grid-cols-4',
+    '5': 'grid-cols-5',
+    '6': 'grid-cols-6',
   };
+  const normalizeGridCols = (value, { min, max, fallback }) => {
+    const cols = Number(String(value ?? '').trim());
+    if (!Number.isInteger(cols) || cols < min || cols > max) return fallback;
+    return String(cols);
+  };
+  const desktopGridCols = normalizeGridCols(S.layout_grid_cols, { min: 2, max: 12, fallback: '4' });
+  const mobileGridCols = normalizeGridCols(S.mobile_layout_grid_cols, { min: 1, max: 6, fallback: '3' });
+  const getMobileGridClass = (cols) => MOBILE_GRID_CLASS_MAP[cols] || MOBILE_GRID_CLASS_MAP['3'];
+  const getDesktopGridClass = (cols) => DESKTOP_GRID_CLASS_MAP[cols] || DESKTOP_GRID_CLASS_MAP['4'];
+  // 图标尺寸（px）：留空表示按风格自适应。这里再兜一次范围，避免库里的脏数据写进 CSS。
+  const normalizeIconSize = (value) => {
+    const size = Number(String(value ?? '').trim());
+    return Number.isFinite(size) && size >= 16 && size <= 120 ? Math.round(size) : '';
+  };
+  const desktopIconSize = normalizeIconSize(S.card_icon_size);
+  const mobileIconSize = normalizeIconSize(S.mobile_card_icon_size);
+  const iconSizeClass = desktopIconSize || mobileIconSize ? 'card-icon-custom' : '';
   const getCardStyleGridClass = (style, prefix) => {
     if (style === 'style3') return `${prefix}-card-style3`;
     return style === 'style2' ? `${prefix}-card-style2` : `${prefix}-card-style1`;
   };
   const mobileCardStyleClass = getCardStyleGridClass(S.mobile_layout_card_style, 'mobile');
   const desktopCardStyleClass = getCardStyleGridClass(S.layout_card_style, 'desktop');
-  let gridClass = `grid ${getMobileGridClass(S.mobile_layout_grid_cols)} ${getDesktopGridClass(S.layout_grid_cols)} ${mobileCardStyleClass} ${desktopCardStyleClass} gap-3 sm:gap-6 justify-items-center`;
+  let gridClass = `grid ${getMobileGridClass(mobileGridCols)} ${getDesktopGridClass(desktopGridCols)} ${mobileCardStyleClass} ${desktopCardStyleClass} ${iconSizeClass} gap-3 sm:gap-6 justify-items-center`.replace(/\s+/g, ' ').trim();
 
   // === 12. 计算文本和统计信息 ===
   const headingPlainText = currentCatalogName ? `${currentCatalogName} · ${sites.length} 个书签` : `全部收藏 · ${sites.length} 个书签`;
@@ -562,6 +592,9 @@ export async function onRequest(context) {
     if (desktopCardDescStyle) customCardCss += `@media (min-width: 768px) { .site-card p { ${desktopCardDescStyle} } }`;
     if (mobileCardDescStyle) customCardCss += `@media (max-width: 767px) { .site-card p { ${mobileCardDescStyle} } }`;
   }
+  // 自定义图标尺寸：只写 CSS 变量，具体尺寸规则在 style.css 的 .card-icon-custom 里
+  if (desktopIconSize) customCardCss += `@media (min-width: 768px) { #sitesGrid.card-icon-custom { --card-icon-size: ${desktopIconSize}px; } }`;
+  if (mobileIconSize) customCardCss += `@media (max-width: 767px) { #sitesGrid.card-icon-custom { --card-icon-size: ${mobileIconSize}px; } }`;
   if (customCardCss) headInjections += `<style>${customCardCss}</style>`;
 
   // 全局站点卡片视图模型与布局配置：直接序列化后注入到 main.js 之前

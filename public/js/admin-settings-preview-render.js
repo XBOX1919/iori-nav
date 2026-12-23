@@ -15,7 +15,8 @@
     const current = shared.getCurrentSettings();
     const isMobilePreview = document.getElementById('homeLivePreview')?.dataset.device === 'mobile';
     const cardSettings = isMobilePreview ? {
-      gridCols: shared.getRadioValue(refs.mobileGridColsRadios, current.mobile_layout_grid_cols || '3'),
+      gridCols: shared.getPreviewInputValue(refs.mobileGridColsInput, current.mobile_layout_grid_cols || '3'),
+      iconSize: shared.getPreviewInputValue(refs.mobileCardIconSizeInput, current.mobile_card_icon_size || ''),
       cardStyle: current.mobile_layout_card_style || 'style2',
       backgroundTransparency: shared.getPreviewInputValue(refs.mobileBackgroundTransparencyRange, current.mobile_layout_background_transparency ?? '0'),
       hideCardDesc: !!refs.mobileHideDescSwitch?.checked,
@@ -29,7 +30,8 @@
       cardDescSize: shared.getPreviewInputValue(refs.mobileCardDescSizeInput, current.mobile_card_desc_size || ''),
       cardDescColor: shared.getPreviewInputValue(refs.mobileCardDescColorInput, current.mobile_card_desc_color || ''),
     } : {
-      gridCols: shared.getRadioValue(refs.gridColsRadios, current.layout_grid_cols || '4'),
+      gridCols: shared.getPreviewInputValue(refs.gridColsInput, current.layout_grid_cols || '4'),
+      iconSize: shared.getPreviewInputValue(refs.cardIconSizeInput, current.card_icon_size || ''),
       cardStyle: current.layout_card_style || 'style1',
       backgroundTransparency: shared.getPreviewInputValue(refs.backgroundTransparencyRange, current.layout_background_transparency ?? '0'),
       hideCardDesc: !!refs.hideDescSwitch?.checked,
@@ -275,10 +277,18 @@
     root.classList.toggle('uses-card-style-3', settings.cardStyle === 'style3');
     if (!isMobilePreview) root.classList.remove('mobile-menu-open');
     const fallbackGridCols = isMobilePreview ? 3 : 4;
-    const maxGridCols = isMobilePreview ? 4 : 7;
+    const maxGridCols = isMobilePreview ? 6 : 12;
     const previewGridCols = Math.min(Math.max(Number(settings.gridCols) || fallbackGridCols, 1), maxGridCols);
     root.style.setProperty('--preview-grid-cols', String(previewGridCols));
     root.dataset.gridCols = String(previewGridCols);
+    // 图标尺寸：和线上 SSR 一致，把 --card-icon-size 挂到网格上并由 .card-icon-custom 生效
+    const iconSize = shared.getPreviewNumberOrDefault(settings.iconSize, 0);
+    root.classList.toggle('card-icon-custom', iconSize > 0);
+    if (iconSize > 0) {
+      cardGrid?.style.setProperty('--card-icon-size', `${iconSize}px`);
+    } else {
+      cardGrid?.style.removeProperty('--card-icon-size');
+    }
     const cardRadius = shared.getPreviewNumberOrDefault(settings.cardRadius, 12);
     root.style.setProperty('--preview-card-radius', `${cardRadius}px`);
     root.style.setProperty('--card-radius', `${cardRadius}px`);

@@ -128,10 +128,22 @@ test('normalizeSettingValueForStorage validates style and enum settings', () => 
   assert.deepEqual(normalizeSettingValueForStorage('card_desc_color', 'undefined'), { ok: true, value: '' });
   assert.deepEqual(normalizeSettingValueForStorage('card_desc_color', 'null'), { ok: true, value: '' });
   assert.equal(normalizeSettingValueForStorage('home_title_color', '#fff;position:fixed').ok, false);
-  assert.equal(normalizeSettingValueForStorage('layout_grid_cols', '9').ok, false);
+  // 列数改为可自定义整数：桌面 2–12、手机 1–6
+  assert.deepEqual(normalizeSettingValueForStorage('layout_grid_cols', '9'), { ok: true, value: '9' });
+  assert.deepEqual(normalizeSettingValueForStorage('layout_grid_cols', '12'), { ok: true, value: '12' });
+  assert.equal(normalizeSettingValueForStorage('layout_grid_cols', '13').ok, false);
+  assert.equal(normalizeSettingValueForStorage('layout_grid_cols', '1').ok, false);
+  assert.equal(normalizeSettingValueForStorage('layout_grid_cols', '4.5').ok, false);
   assert.deepEqual(normalizeSettingValueForStorage('mobile_layout_grid_cols', '3'), { ok: true, value: '3' });
   assert.deepEqual(normalizeSettingValueForStorage('mobile_layout_grid_cols', '4'), { ok: true, value: '4' });
-  assert.equal(normalizeSettingValueForStorage('mobile_layout_grid_cols', '5').ok, false);
+  assert.deepEqual(normalizeSettingValueForStorage('mobile_layout_grid_cols', '6'), { ok: true, value: '6' });
+  assert.equal(normalizeSettingValueForStorage('mobile_layout_grid_cols', '7').ok, false);
+  // 图标尺寸：留空跟随风格，填值夹在 16–120
+  assert.deepEqual(normalizeSettingValueForStorage('card_icon_size', ''), { ok: true, value: '' });
+  assert.deepEqual(normalizeSettingValueForStorage('card_icon_size', '48'), { ok: true, value: '48' });
+  assert.deepEqual(normalizeSettingValueForStorage('mobile_card_icon_size', '36'), { ok: true, value: '36' });
+  assert.equal(normalizeSettingValueForStorage('card_icon_size', '15').ok, false);
+  assert.equal(normalizeSettingValueForStorage('card_icon_size', '200').ok, false);
   assert.deepEqual(normalizeSettingValueForStorage('layout_card_style', 'style3'), { ok: true, value: 'style3' });
   assert.deepEqual(normalizeSettingValueForStorage('mobile_layout_card_style', 'style3'), { ok: true, value: 'style3' });
   assert.equal(normalizeSettingValueForStorage('layout_card_style', 'style4').ok, false);

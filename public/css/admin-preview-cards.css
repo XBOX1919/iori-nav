@@ -392,6 +392,24 @@ html.dark .site-card.style-3 {
   background-color: transparent;
 }
 
+/* 自定义图标尺寸（与线上首页 style.css 同一套规则） */
+.card-icon-custom .site-card .site-icon img,
+.card-icon-custom .site-card .site-icon div {
+  width: var(--card-icon-size) !important;
+  height: var(--card-icon-size) !important;
+  max-width: none;
+  max-height: none;
+}
+
+.card-icon-custom .site-card .site-icon {
+  width: var(--card-icon-size);
+  max-width: 100%;
+}
+
+.card-icon-custom .site-card.style-3 .site-icon {
+  width: min(calc(var(--card-icon-size) * 1.7), 100%);
+}
+
 .site-card.style-3 .flex-1 {
   display: flex;
   align-items: center;
@@ -401,24 +419,17 @@ html.dark .site-card.style-3 {
 }
 
 .site-card.style-3 .site-title {
-  /* 与线上首页一致：两行截断 + 固定两行高度 */
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  display: block;
   width: 100%;
   padding: 0 2px;
   overflow: hidden;
-  min-height: 2.7em;
-  max-height: 2.7em;
   font-family: 'Geist', 'Satoshi', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
   text-align: center;
   text-overflow: ellipsis;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   transform: none !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

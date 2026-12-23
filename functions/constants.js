@@ -26,7 +26,7 @@ export const PREVIOUS_SCHEMA_VERSION = 'v13';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
 // v57：分类块/附加分类改成小矩形标（对齐体检状态标），需再刷一次首页缓存。
-export const HOME_CACHE_VERSION = 'v58';
+export const HOME_CACHE_VERSION = 'v59';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //

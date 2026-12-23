@@ -76,6 +76,9 @@ export const SETTINGS_SCHEMA = {
     card_desc_font: { default: '', type: 'string' },
     card_desc_size: { default: '14', type: 'string' },
     card_desc_color: { default: '', type: 'string' },
+    // 图标尺寸（px）：留空表示按卡片风格自适应
+    card_icon_size: { default: '', type: 'string' },
+    mobile_card_icon_size: { default: '', type: 'string' },
 };
 
 const STYLE_SIZE_KEYS = new Set([
@@ -198,12 +201,25 @@ export function normalizeSettingValueForStorage(key, value) {
         return { ok: true, value: safeUrl };
     }
 
-    if (key === 'layout_grid_cols' && !['4', '5', '6', '7'].includes(text)) {
-        return { ok: false, message: 'Invalid layout_grid_cols' };
+    if (key === 'layout_grid_cols') {
+        const normalized = normalizeIntegerRange(text, 2, 12, '4');
+        if (normalized === null) return { ok: false, message: 'Invalid layout_grid_cols' };
+        return { ok: true, value: normalized };
     }
 
-    if (key === 'mobile_layout_grid_cols' && !['1', '2', '3', '4'].includes(text)) {
-        return { ok: false, message: 'Invalid mobile_layout_grid_cols' };
+    if (key === 'mobile_layout_grid_cols') {
+        const normalized = normalizeIntegerRange(text, 1, 6, '3');
+        if (normalized === null) return { ok: false, message: 'Invalid mobile_layout_grid_cols' };
+        return { ok: true, value: normalized };
+    }
+
+    if (key === 'card_icon_size' || key === 'mobile_card_icon_size') {
+        if (isEmptyOptionalValue(text)) return { ok: true, value: '' };
+        const safeSize = sanitizeStyleSize(text, { min: 16, max: 120 });
+        if (!safeSize) {
+            return { ok: false, message: `Invalid icon size for ${key}` };
+        }
+        return { ok: true, value: safeSize };
     }
 
     if (key === 'layout_menu_layout' && !['horizontal', 'vertical'].includes(text)) {

@@ -112,22 +112,12 @@
 
  function updatePreviewWidth() {
     const refs = shared.getRefs();
-    let cols = '4';
+    const cols = Math.min(12, Math.max(2, Math.round(Number(refs.gridColsInput?.value) || 4)));
 
-    for (const radio of refs.gridColsRadios || []) {
-      if (radio.checked) {
-        cols = radio.value;
-        break;
-      }
-    }
-
-    const widthMap = {
-      '4': '280px',
-      '5': '230px',
-      '6': '190px',
-      '7': '160px'
-    };
-    const width = widthMap[cols] || '280px';
+    // 预览卡片宽度 = 容器宽度 / 列数。按 1200px 的等价容器估算，再夹到可读区间。
+    const estimated = Math.round(1200 / cols) - 18;
+    const clamped = Math.min(320, Math.max(104, estimated));
+    const width = `${clamped}px`;
 
     const preview1 = document.getElementById('cardStyle1PreviewContainer');
     const preview2 = document.getElementById('cardStyle2PreviewContainer');
@@ -190,9 +180,8 @@
       [`${prefix}card_desc_color`]: '',
     });
 
-    for (const radio of (isMobile ? refs.mobileGridColsRadios : refs.gridColsRadios) || []) {
-      radio.checked = radio.value === gridCols;
-    }
+    const gridInput = isMobile ? refs.mobileGridColsInput : refs.gridColsInput;
+    if (gridInput) gridInput.value = gridCols;
     for (const [input, label, value] of [
       [isMobile ? refs.mobileBackgroundTransparencyRange : refs.backgroundTransparencyRange,
         isMobile ? refs.mobileBackgroundTransparencyValue : refs.backgroundTransparencyValue, transparency],
@@ -374,12 +363,8 @@
         radio.addEventListener('change', render.scheduleFullPreviewRender);
       }
     });
-    for (const radio of refs.gridColsRadios || []) {
-      radio.addEventListener('change', () => render.schedulePreviewRenderForDevice('desktop'));
-    }
-    for (const radio of refs.mobileGridColsRadios || []) {
-      radio.addEventListener('change', () => render.schedulePreviewRenderForDevice('mobile'));
-    }
+    refs.gridColsInput?.addEventListener('input', updatePreviewWidth);
+    refs.mobileGridColsInput?.addEventListener('input', () => render.schedulePreviewRenderForDevice('mobile'));
 
     document.querySelectorAll('.preview-device-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -456,9 +441,6 @@
  function bindPreviewEvents() {
     const refs = shared.getRefs();
 
-    for (const radio of refs.gridColsRadios || []) {
-      radio.addEventListener('change', updatePreviewWidth);
-    }
     document.getElementById('btnStyle1')?.addEventListener('click', () => selectCardStyle('style1'));
     document.getElementById('btnStyle2')?.addEventListener('click', () => selectCardStyle('style2'));
     document.getElementById('btnStyle3')?.addEventListener('click', () => selectCardStyle('style3'));

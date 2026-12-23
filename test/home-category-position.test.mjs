@@ -133,9 +133,35 @@ test('home grid uses configured mobile card columns', async () => {
     { key: 'mobile_layout_card_style', value: 'style3' },
   ]);
 
-  assert.match(oneColHtml, /id="sitesGrid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 mobile-card-style2/);
-  assert.match(threeColHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 mobile-card-style2/);
-  assert.match(fourColHtml, /id="sitesGrid" class="grid grid-cols-4 md:grid-cols-3 lg:grid-cols-4 mobile-card-style3/);
+  assert.match(oneColHtml, /id="sitesGrid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style2/);
+  assert.match(threeColHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style2/);
+  assert.match(fourColHtml, /id="sitesGrid" class="grid grid-cols-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style3/);
+});
+
+test('home grid accepts arbitrary desktop column counts', async () => {
+  const nineColHtml = await renderHome([
+    { key: 'layout_grid_cols', value: '9' },
+  ]);
+  const cappedHtml = await renderHome([
+    { key: 'layout_grid_cols', value: '99' },
+  ]);
+
+  assert.match(nineColHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9/);
+  // 越界值回落默认 4 列
+  assert.match(cappedHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4/);
+});
+
+test('home grid applies custom icon size through a CSS variable', async () => {
+  const html = await renderHome([
+    { key: 'card_icon_size', value: '48' },
+    { key: 'mobile_card_icon_size', value: '32' },
+  ]);
+  const autoHtml = await renderHome([]);
+
+  assert.match(html, /card-icon-custom/);
+  assert.match(html, /@media \(min-width: 768px\) \{ #sitesGrid\.card-icon-custom \{ --card-icon-size: 48px; \} \}/);
+  assert.match(html, /@media \(max-width: 767px\) \{ #sitesGrid\.card-icon-custom \{ --card-icon-size: 32px; \} \}/);
+  assert.doesNotMatch(autoHtml, /card-icon-custom/);
 });
 
 test('home grid marks the configured mobile card style', async () => {
@@ -143,7 +169,7 @@ test('home grid marks the configured mobile card style', async () => {
     { key: 'mobile_layout_card_style', value: 'style1' },
   ]);
 
-  assert.match(styleOneHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 mobile-card-style1/);
+  assert.match(styleOneHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style1/);
 });
 
 test('home grid marks style three independently for desktop and mobile', async () => {
@@ -152,7 +178,7 @@ test('home grid marks style three independently for desktop and mobile', async (
     { key: 'mobile_layout_card_style', value: 'style3' },
   ]);
 
-  assert.match(html, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 mobile-card-style3 desktop-card-style3/);
+  assert.match(html, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style3 desktop-card-style3/);
   assert.match(html, /class="site-card[^"\n]*style-3/);
   assert.match(html, /desktop-page-style3 mobile-page-style3/);
   assert.match(html, /class="home-search-shell/);

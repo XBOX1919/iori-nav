@@ -28,7 +28,8 @@
       backgroundTransparencyRange: document.getElementById('backgroundTransparency'),
       backgroundTransparencyValue: document.getElementById('backgroundTransparencyValue'),
       hideAdminSwitch: document.getElementById('hideAdminSwitch'),
-      gridColsRadios: document.getElementsByName('gridCols'),
+      gridColsInput: document.getElementById('gridColsInput'),
+      cardIconSizeInput: document.getElementById('cardIconSize'),
       categoryPositionRadios: document.getElementsByName('categoryPosition'),
       categoryFlowRadios: document.getElementsByName('categoryFlow'),
       customWallpaperInput: document.getElementById('customWallpaperInput'),
@@ -79,7 +80,8 @@
       mobileHideCategorySwitch: document.getElementById('mobileHideCategorySwitch'),
       mobileBackgroundTransparencyRange: document.getElementById('mobileBackgroundTransparency'),
       mobileBackgroundTransparencyValue: document.getElementById('mobileBackgroundTransparencyValue'),
-      mobileGridColsRadios: document.getElementsByName('mobileGridCols'),
+      mobileGridColsInput: document.getElementById('mobileGridColsInput'),
+      mobileCardIconSizeInput: document.getElementById('mobileCardIconSize'),
       mobileCardAnimationSelect: document.getElementById('mobileCardAnimationSelect'),
       mobileCardRadiusInput: document.getElementById('mobileCardRadius'),
       mobileCardRadiusValue: document.getElementById('mobileCardRadiusValue'),
@@ -143,6 +145,21 @@
         radio.checked = true;
       }
     }
+  }
+
+  function clampGridCols(raw, min, max, fallback) {
+    const num = Number(String(raw ?? '').trim());
+    if (!Number.isFinite(num)) return fallback;
+    return String(Math.min(max, Math.max(min, Math.round(num))));
+  }
+
+  // 留空 = 跟随风格；填了数字就夹到 16–120
+  function clampIconSize(raw) {
+    const text = String(raw ?? '').trim();
+    if (!text) return '';
+    const num = Number(text);
+    if (!Number.isFinite(num)) return '';
+    return String(Math.min(120, Math.max(16, Math.round(num))));
   }
 
   function getSearchEngineMode() {
@@ -272,12 +289,9 @@
     currentSettings.bing_country = refs.bingCountrySelect?.value || '';
     currentSettings.wallpaper_cid_360 = refs.category360Select?.value || '36';
 
-    for (const radio of refs.gridColsRadios || []) {
-      if (radio.checked) {
-        currentSettings.layout_grid_cols = radio.value;
-        break;
-      }
-    }
+    currentSettings.layout_grid_cols = clampGridCols(refs.gridColsInput?.value, 2, 12, '4');
+    // 图标尺寸：留空表示跟随卡片风格自动计算
+    currentSettings.card_icon_size = clampIconSize(refs.cardIconSizeInput?.value);
 
     let categoryPosition = normalizeCategoryPosition(
       currentSettings.home_category_position,
@@ -314,12 +328,8 @@
     currentSettings.mobile_layout_hide_desc = !!refs.mobileHideDescSwitch?.checked;
     currentSettings.mobile_layout_hide_links = !!refs.mobileHideLinksSwitch?.checked;
     currentSettings.mobile_layout_hide_category = !!refs.mobileHideCategorySwitch?.checked;
-    for (const radio of refs.mobileGridColsRadios || []) {
-      if (radio.checked) {
-        currentSettings.mobile_layout_grid_cols = radio.value;
-        break;
-      }
-    }
+    currentSettings.mobile_layout_grid_cols = clampGridCols(refs.mobileGridColsInput?.value, 1, 6, '3');
+    currentSettings.mobile_card_icon_size = clampIconSize(refs.mobileCardIconSizeInput?.value);
     currentSettings.mobile_layout_card_style = document.querySelector('#mobileCardSettingsPanel .card-style-btn.active')?.dataset.style || 'style2';
     currentSettings.mobile_layout_card_animation = refs.mobileCardAnimationSelect?.value || 'radial';
     currentSettings.mobile_layout_card_border_radius = refs.mobileCardRadiusInput?.value || '12';
@@ -440,7 +450,8 @@
     }
     setRangeValue(refs.bgBlurIntensityRange, refs.bgBlurIntensityValue, currentSettings.layout_bg_blur_intensity || '0');
     setValue(refs.bingCountrySelect, currentSettings.bing_country || '');
-    setRadioValue(refs.gridColsRadios, currentSettings.layout_grid_cols);
+    setValue(refs.gridColsInput, currentSettings.layout_grid_cols || '4');
+    setValue(refs.cardIconSizeInput, currentSettings.card_icon_size || '');
     const categoryPosition = normalizeCategoryPosition(
       currentSettings.home_category_position,
       currentSettings.layout_menu_layout
@@ -462,7 +473,8 @@
     setChecked(refs.mobileHideDescSwitch, currentSettings.mobile_layout_hide_desc);
     setChecked(refs.mobileHideLinksSwitch, currentSettings.mobile_layout_hide_links);
     setChecked(refs.mobileHideCategorySwitch, currentSettings.mobile_layout_hide_category);
-    setRadioValue(refs.mobileGridColsRadios, currentSettings.mobile_layout_grid_cols || '3');
+    setValue(refs.mobileGridColsInput, currentSettings.mobile_layout_grid_cols || '3');
+    setValue(refs.mobileCardIconSizeInput, currentSettings.mobile_card_icon_size || '');
     setValue(refs.mobileCardAnimationSelect, currentSettings.mobile_layout_card_animation || 'radial');
     setRangeValue(refs.mobileCardRadiusInput, refs.mobileCardRadiusValue, currentSettings.mobile_layout_card_border_radius || '12');
     setValue(refs.mobileCardTitleFontInput, currentSettings.mobile_card_title_font || '');

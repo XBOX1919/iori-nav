@@ -68,11 +68,11 @@
       sitesGrid.style.setProperty('--card-background-filter', transparency > 0 && transparency < 100 ? 'blur(15px)' : 'none');
       if (device !== 'mobile') return;
       const cols = String(cardConfig.gridCols || '2');
-      const mobileGridClass = ['1', '2', '3', '4'].includes(cols) ? `grid-cols-${cols}` : 'grid-cols-2';
+      const mobileGridClass = ['1', '2', '3', '4', '5', '6'].includes(cols) ? `grid-cols-${cols}` : 'grid-cols-2';
       const mobileCardStyleClass = cardConfig.cardStyle === 'style3'
         ? 'mobile-card-style3'
         : (cardConfig.cardStyle === 'style2' ? 'mobile-card-style2' : 'mobile-card-style1');
-      sitesGrid.classList.remove('grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4');
+      sitesGrid.classList.remove('grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5', 'grid-cols-6');
       sitesGrid.classList.remove('mobile-card-style1', 'mobile-card-style2', 'mobile-card-style3');
       sitesGrid.classList.add(mobileGridClass);
       sitesGrid.classList.add(mobileCardStyleClass);
@@ -132,17 +132,18 @@
         const mobileCols = Number(configuredCols);
         return Number.isFinite(mobileCols) && mobileCols > 0 ? mobileCols : 2;
       }
-      if (width < 1024) return 3;
 
       if (getCardDevice() === 'mobile') {
         const mobileCols = Number(configuredCols);
         return Number.isFinite(mobileCols) && mobileCols > 0 ? mobileCols : 2;
       }
-      if (configuredCols === '6') return width >= 1200 ? 6 : 5;
-      if (configuredCols === '7') return width >= 1280 ? 7 : 5;
 
+      // 与 SSR 的降级规则一致：md 最多 3 列、lg 最多 5 列、xl 用满配置
       const cols = Number(configuredCols);
-      return Number.isFinite(cols) && cols > 0 ? cols : 4;
+      const desired = Number.isFinite(cols) && cols > 0 ? cols : 4;
+      if (width < 1024) return Math.min(desired, 3);
+      if (width < 1280) return Math.min(desired, 5);
+      return desired;
     }
 
     function getCardAnimationDelay(index, animationType) {
