@@ -59,6 +59,7 @@ const HTML_FILES = {
     { file: 'public/js/admin-tabs.js', pattern: /\/js\/admin-tabs\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-bookmark-privacy.js', pattern: /\/js\/admin-bookmark-privacy\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin.js', pattern: /\/js\/admin\.js\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/js/category-icons.js', pattern: /\/js\/category-icons\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-categories.js', pattern: /\/js\/admin-categories\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-bookmarks.js', pattern: /\/js\/admin-bookmarks\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-batch.js', pattern: /\/js\/admin-batch\.js\?v=[a-zA-Z0-9]+/ },
@@ -165,11 +166,60 @@ function syncWallpaperDefaults() {
 }
 
 /**
+ * 将 functions/lib/category-icons.js（分类离线图标库）同步为 public/js/category-icons.js
+ * 保证图标路径只有一处手改源，后台图标选择器与前台侧栏用的是同一份数据。
+ */
+function syncCategoryIcons() {
+  const srcPath = path.join(ROOT_DIR, 'functions/lib/category-icons.js');
+  const outPath = path.join(ROOT_DIR, 'public/js/category-icons.js');
+  if (!fs.existsSync(srcPath)) {
+    console.warn('  ⚠️  缺少 functions/lib/category-icons.js，跳过分类图标库同步');
+    return;
+  }
+
+  const src = fs.readFileSync(srcPath, 'utf8');
+  // 去掉 ESM 的 import / export 语法后整段放进 IIFE：文件里没有跨模块依赖，可直接内联
+  const body = src
+    .replace(/^\s*import[\s\S]*?;\s*$/gm, '')
+    .replace(/^export\s+/gm, '');
+  if (!/const CATEGORY_ICONS = \{/.test(body)) {
+    throw new Error('无法从 functions/lib/category-icons.js 解析 CATEGORY_ICONS');
+  }
+
+  const out = `/**
+ * 自动生成，请勿手改。
+ * 源文件: functions/lib/category-icons.js
+ * 由 scripts/update-versions.js 同步生成
+ */
+(function (global) {
+${body.trim()}
+
+  global.IoriCategoryIcons = {
+    CATEGORY_ICONS: CATEGORY_ICONS,
+    ICON_RULES: ICON_RULES,
+    normalizeCategoryIcon: normalizeCategoryIcon,
+    pickCategoryIcon: pickCategoryIcon,
+    renderCategoryIconSvg: renderCategoryIconSvg,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+`;
+
+  const prev = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
+  if (prev !== out) {
+    fs.writeFileSync(outPath, out, 'utf8');
+    console.log('  ✅ 已同步 public/js/category-icons.js');
+  } else {
+    console.log('  ⏭️  public/js/category-icons.js 已是最新');
+  }
+}
+
+/**
  * 主函数
  */
 function main() {
   console.log('📦 开始更新静态资源版本号...\n');
   syncWallpaperDefaults();
+  syncCategoryIcons();
   console.log('');
   
   let totalUpdated = 0;

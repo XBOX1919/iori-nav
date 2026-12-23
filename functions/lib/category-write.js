@@ -1,8 +1,8 @@
 // 父级预检与实际写入之间可能发生删除。新增和导入都需要在写入语句内再次检查。
-export function insertCategory(db, name, sortOrder, parentId, isPrivate) {
-  return db.prepare(`INSERT INTO category (catelog, sort_order, parent_id, is_private)
-    SELECT ?, ?, ?, ? WHERE ? = 0 OR EXISTS (SELECT 1 FROM category WHERE id = ?)`)
-    .bind(name, sortOrder, parentId, isPrivate, parentId, parentId).run();
+export function insertCategory(db, name, sortOrder, parentId, isPrivate, icon = '') {
+  return db.prepare(`INSERT INTO category (catelog, sort_order, parent_id, is_private, icon)
+    SELECT ?, ?, ?, ?, ? WHERE ? = 0 OR EXISTS (SELECT 1 FROM category WHERE id = ?)`)
+    .bind(name, sortOrder, parentId, isPrivate, icon || '', parentId, parentId).run();
 }
 
 // 父级在预检后转为私密时，数据库触发器会中止整次写入。

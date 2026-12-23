@@ -102,12 +102,14 @@ function createDb({ categories, sites }) {
     calls.push({ sql, params });
 
     if (sql.includes('UPDATE category SET catelog = ?')) {
-      const [catelog, sortOrder, parentId, isPrivate, id] = params;
+      // 绑定顺序：catelog, sort_order, parent_id, is_private, icon(COALESCE), id, parentId, parentId
+      const [catelog, sortOrder, parentId, isPrivate, icon, id] = params;
       const category = categories.find(item => item.id === Number(id));
       category.catelog = catelog;
       category.sort_order = sortOrder;
       category.parent_id = Number(parentId);
       category.is_private = isPrivate;
+      if (icon !== null && icon !== undefined) category.icon = icon;
       return { success: true };
     }
 
@@ -241,4 +243,50 @@ test('PUT /api/categories/:id marks private descendants and their sites private'
   assert.equal(sites[0].catelog_name, 'Private Root');
   assert.equal(db.calls.some(call => call.sql.includes('WITH RECURSIVE descendants') && call.sql.includes('UPDATE category')), true);
   assert.equal(db.calls.some(call => call.sql.includes('WITH RECURSIVE descendants') && call.sql.includes('UPDATE sites')), true);
+});
+
+test('PUT /api/categories/:id 保存自定义图标，非法图标回落为空（自动匹配）', async () => {
+  const categories = [{ id: 1, catelog: 'Root', parent_id: 0, is_private: 0, sort_order: 1, icon: '' }];
+  const db = createDb({ categories, sites: [] });
+
+  // 用真实 db 记录，测试图标写入
+  const request = new Request('https://example.com/api/categories/1', {
+    method: 'PUT',
+    headers: { Cookie: 'admin_session=token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ catelog: 'Root', sort_order: 1, parent_id: 0, is_private: false, icon: 'game' }),
+  });
+  const response = await onRequestPut({
+    request,
+    env: { NAV_AUTH: createKv({ session_token: '1' }), NAV_DB: db },
+    params: { id: '1' },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(categories[0].icon, 'game');
+
+  const badRequest = new Request('https://example.com/api/categories/1', {
+    method: 'PUT',
+    headers: { Cookie: 'admin_session=token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ catelog: 'Root', sort_order: 1, parent_id: 0, is_private: false, icon: '<script>alert(1)</script>' }),
+  });
+  const badResponse = await onRequestPut({
+    request: badRequest,
+    env: { NAV_AUTH: createKv({ session_token: '1' }), NAV_DB: db },
+    params: { id: '1' },
+  });
+  assert.equal(badResponse.status, 200);
+  assert.equal(categories[0].icon, '');
+
+  // 未传 icon 字段时保留原值（COALESCE）
+  categories[0].icon = 'film';
+  const keepRequest = new Request('https://example.com/api/categories/1', {
+    method: 'PUT',
+    headers: { Cookie: 'admin_session=token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ catelog: 'Root', sort_order: 1, parent_id: 0, is_private: false }),
+  });
+  await onRequestPut({
+    request: keepRequest,
+    env: { NAV_AUTH: createKv({ session_token: '1' }), NAV_DB: db },
+    params: { id: '1' },
+  });
+  assert.equal(categories[0].icon, 'film');
 });

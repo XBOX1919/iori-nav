@@ -246,6 +246,10 @@ async function runIncrementalMigrations(env) {
   if (!categoryCols.has('parent_id')) {
     alterStatements.push(env.NAV_DB.prepare('ALTER TABLE category ADD COLUMN parent_id INTEGER DEFAULT 0'));
   }
+  // 分类自定义图标：存 category-icons.js 里的 key，空串表示按分类名自动匹配
+  if (!categoryCols.has('icon')) {
+    alterStatements.push(env.NAV_DB.prepare('ALTER TABLE category ADD COLUMN icon TEXT'));
+  }
   for (const [table, columns] of [['sites', sitesCols], ['category', categoryCols]]) {
     for (const column of ['sync_key', 'sync_data']) {
       if (!columns.has(column)) {
@@ -304,6 +308,14 @@ async function runIncrementalMigrations(env) {
   ]);
 }
 
+// 新增列（如 category.icon）不会让触发器定义变化，光靠 hasCurrentCycleGuards 判断会跳过 ALTER。
+// 这里显式确认关键列都在，缺任何一个就补跑一次增量迁移（ALTER 本身幂等）。
+async function hasAllIncrementalColumns(db) {
+  const categoryColumns = await db.prepare('PRAGMA table_info(category)').all();
+  const categoryCols = new Set((categoryColumns.results || []).map(column => column.name));
+  return categoryCols.has('icon');
+}
+
 async function hasCurrentCycleGuards(db) {
   // 迁移自检：守卫触发器必须真的在库里，而且必须是「我们这一份」定义。
   // 只校验触发器名字不够——库里若躺着同名但逻辑不同的旧定义，光看名字同样会误判为已生效。
@@ -345,7 +357,9 @@ export async function ensureSchemaReady(env) {
     try {
       await runBaseSchema(env.NAV_DB);
       const cursor = await env.NAV_DB.prepare('SELECT value FROM settings WHERE key = ?').bind(URL_KEY_CURSOR).first();
-      if (!cursor || !(await hasCurrentCycleGuards(env.NAV_DB))) await runIncrementalMigrations(env);
+      if (!cursor || !(await hasCurrentCycleGuards(env.NAV_DB)) || !(await hasAllIncrementalColumns(env.NAV_DB))) {
+        await runIncrementalMigrations(env);
+      }
       const isComplete = await backfillSiteUrlKeys(env.NAV_DB, Number(cursor?.value ?? 0));
       if (!isComplete) return;
 

@@ -18,15 +18,15 @@
  */
 
 // 数据库 Schema 版本 - 同一批尚未部署的迁移共用一个版本号
-// v14：新增 sites.url_key 和唯一索引，分批回填历史书签的规范化网址键
-export const SCHEMA_VERSION = 'v14';
+// v15：category 新增 icon（分类自定义图标，空值按分类名自动匹配）
+export const SCHEMA_VERSION = 'v15';
 
 // 上一个数据库 Schema 版本 - 仅用于首次迁移成功后 best-effort 清理旧迁移标记
-export const PREVIOUS_SCHEMA_VERSION = 'v13';
+export const PREVIOUS_SCHEMA_VERSION = 'v14';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
-// v60：首页改为按分类分组白卡区块 + 72px 图标栏 + 风格四紧凑卡，需再刷一次首页缓存。
-export const HOME_CACHE_VERSION = 'v60';
+// v61：块头新增子分类标签、侧栏补子分类层级、收起侧栏后出现浮动展开按钮，需再刷一次首页缓存。
+export const HOME_CACHE_VERSION = 'v61';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //
@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS category (
   sort_order INTEGER NOT NULL DEFAULT 9999,
   parent_id INTEGER DEFAULT 0,
   is_private INTEGER DEFAULT 0,
+  icon TEXT,
   create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

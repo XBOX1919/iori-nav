@@ -160,9 +160,10 @@ export async function onRequest(context) {
   }
 
   // === 2. 并行执行数据库查询 + 模板获取 ===
+  // icon：分类自定义图标（category-icons.js 里的 key），为空时前台按分类名关键词自动匹配
   const categoryQuery = isAuthenticated
-    ? 'SELECT id, catelog, sort_order, parent_id, is_private FROM category ORDER BY sort_order ASC, id ASC'
-    : 'SELECT id, catelog, sort_order, parent_id FROM category WHERE is_private = 0 ORDER BY sort_order ASC, id ASC';
+    ? 'SELECT id, catelog, sort_order, parent_id, is_private, icon FROM category ORDER BY sort_order ASC, id ASC'
+    : 'SELECT id, catelog, sort_order, parent_id, icon FROM category WHERE is_private = 0 ORDER BY sort_order ASC, id ASC';
 
   const settingsKeys = getSettingsKeys();
   const settingsPlaceholders = settingsKeys.map(() => '?').join(',');
@@ -226,6 +227,17 @@ export async function onRequest(context) {
   };
   sortCats(rootCategories);
 
+  // 分类全路径（「父 / 子」），卡片上的分类块用它体现父子层级
+  const categoryPathMap = new Map();
+  const walkCategoryPath = (cats, prefix = '') => {
+    cats.forEach(cat => {
+      const path = prefix ? `${prefix} / ${cat.catelog}` : cat.catelog;
+      categoryPathMap.set(cat.id, path);
+      if (cat.children.length > 0) walkCategoryPath(cat.children, path);
+    });
+  };
+  walkCategoryPath(rootCategories);
+
   // === 4. 解析设置 ===
   const S = parseSettings(settingsResult.results || settingsResult);
 
@@ -255,7 +267,12 @@ export async function onRequest(context) {
         const names = merged
           .map(id => categoryMap.get(id)?.catelog)
           .filter(Boolean);
-        return { ...site, categoryIds: merged, categoryNames: names };
+        return {
+          ...site,
+          categoryIds: merged,
+          categoryNames: names,
+          categoryPath: categoryPathMap.get(merged[0]) || site.catelog_name || '',
+        };
       });
     } catch {
       allSites = allSites.map(site => ({
@@ -325,17 +342,28 @@ export async function onRequest(context) {
       <a href="?catalog=all" class="nav-btn ${allLinkClass} ${allLinkActiveMarker}">全部</a>
     </div>`;
   const horizontalCatalogMarkup = horizontalAllLink + renderHorizontalMenu(rootCategories, currentCatalogName);
-  // 左侧栏改成 72px 图标栏：只出图标，名称放 title/hover 提示，把横向空间让给卡片
+  // 左侧栏改成 72px 图标栏：只出图标，名称放 title/hover 提示，把横向空间让给卡片。
+  // 子分类不再是平级一堆：父项下面挂 .rail-children（带竖向连接线的缩进子项），
+  // 选中子分类时父项也会亮起来（.has-active-child），这样父子关系一眼能看出来。
   const railIconClass = 'rail-icon';
   const railItemMarkup = (cat, level = 0) => {
     const isActive = catalogExists && String(cat.id) === String(requestedCatalogId);
-    const children = cat.children?.length ? cat.children.map(child => railItemMarkup(child, level + 1)).join('') : '';
+    const hasActiveChild = Boolean(cat.children?.some(child => catalogExists && String(child.id) === String(requestedCatalogId)));
+    const childMarkup = cat.children?.length
+      ? `<div class="rail-children">${cat.children.map(child => railItemMarkup(child, level + 1)).join('')}</div>`
+      : '';
+    const classNames = [
+      'rail-item',
+      level > 0 ? 'rail-item-child' : 'rail-item-root',
+      isActive ? 'active' : '',
+      hasActiveChild ? 'has-active-child' : '',
+    ].filter(Boolean).join(' ');
     return `
       <a href="?catalog=${encodeURIComponent(String(cat.id))}" data-id="${cat.id}" title="${escapeHTML(cat.catelog)}"
-        class="rail-item${level > 0 ? ' rail-item-child' : ''}${isActive ? ' active' : ''}"
+        class="${classNames}"
         aria-label="${escapeHTML(cat.catelog)}">
-        ${renderIconSvg(pickCategoryIcon(cat.catelog), railIconClass)}
-      </a>${children}`;
+        ${renderIconSvg(pickCategoryIcon(cat.catelog, cat.icon), railIconClass)}
+      </a>${childMarkup}`;
   };
   const catalogLinkMarkup = rootCategories.map(cat => railItemMarkup(cat)).join('');
 
@@ -397,10 +425,23 @@ export async function onRequest(context) {
   // 每个分类一块白卡（块头：主色竖条 + 分类名 + 数量），块内是紧凑卡片网格。
   const siteGroups = groupSitesByCategory(sites, rootCategories);
   let sitesGridMarkup = sites.length > 0
-    ? renderHomeSections(siteGroups, gridClass, groupSites => renderSiteCards(groupSites, S))
+    ? renderHomeSections(siteGroups, gridClass, groupSites => renderSiteCards(groupSites, S), {
+        activeCatalogId: catalogExists ? String(requestedCatalogId) : '',
+      })
     : renderEmptyState(categories.length, S.home_hide_admin);
-  // 前端按需重渲染时要用的分组骨架（只暴露 id / 名称，站点数据继续走 IORI_SITES）
-  const groupsJson = JSON.stringify(siteGroups.map(group => ({ id: group.id, name: group.name }))).replace(/</g, '\\u003c');
+  // 前端按需重渲染时要用的分组骨架（暴露 id / 名称 / 子分类，站点数据继续走 IORI_SITES）。
+  // 子分类书签归到根分类块，所以还要给前端一份「子 → 父」映射，让分组规则与 SSR 完全一致。
+  const groupsJson = JSON.stringify(siteGroups.map(group => ({
+    id: group.id,
+    name: group.name,
+    children: group.children || [],
+  }))).replace(/</g, '\\u003c');
+  const categoryParentsJson = JSON.stringify(
+    categories.reduce((acc, cat) => {
+      acc[cat.id] = cat.parent_id || 0;
+      return acc;
+    }, {})
+  ).replace(/</g, '\\u003c');
 
   // === 12. 计算文本和统计信息 ===
   const headingPlainText = currentCatalogName ? `${currentCatalogName} · ${sites.length} 个书签` : `全部收藏 · ${sites.length} 个书签`;
@@ -661,7 +702,7 @@ export async function onRequest(context) {
   } else {
     html = html.replace(
       mainJsMarker,
-      () => `<script>window.IORI_SITES=${safeSitesJson};window.IORI_GROUPS=${groupsJson};window.IORI_CARD_CONFIGS=${safeCardConfigsJson};window.IORI_LAYOUT_CONFIG=${safeLayoutConfigJson};</script>\n  ${mainJsMarker}`
+      () => `<script>window.IORI_SITES=${safeSitesJson};window.IORI_GROUPS=${groupsJson};window.IORI_CATEGORY_PARENTS=${categoryParentsJson};window.IORI_CARD_CONFIGS=${safeCardConfigsJson};window.IORI_LAYOUT_CONFIG=${safeLayoutConfigJson};</script>\n  ${mainJsMarker}`
     );
   }
 

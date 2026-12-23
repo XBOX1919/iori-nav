@@ -46,7 +46,7 @@ export function renderSiteCards(sites, settings) {
       </span>`;
 
     return `
-      <div class="${config.baseCardClass} ${config.frostedClass} ${config.cardStyleClass} card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}">
+      <div class="${config.baseCardClass} ${config.frostedClass} ${config.cardStyleClass} card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}" data-cats="${(card.categoryIds || []).join(',')}">
         <div class="site-card-content">
           <a href="${card.urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} class="block">
             <div class="flex items-start">
@@ -88,7 +88,7 @@ function renderCompactCard(card, config, imgLoadingAttrs) {
     : `<span class="s4-logo s4-logo-fallback">${card.cardInitialHtml}</span>`;
 
   return `
-      <div class="site-card style-4 card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}">
+      <div class="site-card style-4 card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}" data-cats="${(card.categoryIds || []).join(',')}">
         <a class="s4-link" href="${card.urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} title="${card.nameHtml}">
           <span class="s4-icon">${logoHtml}</span>
           <span class="s4-body">

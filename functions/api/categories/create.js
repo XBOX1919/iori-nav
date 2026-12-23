@@ -1,6 +1,7 @@
 // functions/api/categories/create.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
 import { normalizeCategoryName } from '../../lib/validators';
+import { normalizeCategoryIcon } from '../../lib/category-icons';
 import { insertCategory, isPrivateParentConflict } from '../../lib/category-write';
 
 export async function onRequestPost(context) {
@@ -43,8 +44,10 @@ export async function onRequestPost(context) {
     // 获取排序值,如果未提供则使用 9999
     const sortOrderValue = normalizeSortOrder(body.sort_order);
     const isPrivate = parentCategory?.is_private === 1 ? 1 : (body.is_private ? 1 : 0);
+    // 图标只接受图标库里的 key（空 = 按分类名自动匹配）
+    const icon = normalizeCategoryIcon(body.icon);
 
-    const result = await insertCategory(env.NAV_DB, categoryName, sortOrderValue, parentId, isPrivate);
+    const result = await insertCategory(env.NAV_DB, categoryName, sortOrderValue, parentId, isPrivate, icon);
     if (result.meta?.changes === 0) return errorResponse('父分类已变化，请刷新后重试', 409);
 
     await markHomeCacheDirty(env, isPrivate ? 'private' : 'all');
@@ -56,7 +59,8 @@ export async function onRequestPost(context) {
         catelog: categoryName,
         sort_order: sortOrderValue,
         parent_id: parentId,
-        is_private: isPrivate
+        is_private: isPrivate,
+        icon
       }
     }, 201);
   } catch (e) {

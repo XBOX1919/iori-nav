@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS category (
   is_private INTEGER DEFAULT 0,
   sync_key TEXT,
   sync_data TEXT,
+  icon TEXT,
   create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

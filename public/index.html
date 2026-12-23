@@ -17,7 +17,7 @@
   <meta name="twitter:description" content="{{SITE_DESCRIPTION}}">
   <meta name="twitter:image" content="{{OG_IMAGE_URL}}">
   <link rel="icon" href="/favicon.svg?v=148aafdf" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/style.css?v=21259554">
+  <link rel="stylesheet" href="/css/style.css?v=f70d7285">
   <script>
     // Init Theme ASAP to prevent FOUC
     if (localStorage.getItem('theme') === 'dark') {
@@ -81,6 +81,11 @@
       </div>
     </div>
   </aside>
+
+  <!-- 收起侧栏后唯一的恢复入口：浮动展开按钮（只在该状态显示，见 style.css .rail-reopen） -->
+  <label for="sidebar-toggle" class="rail-reopen" title="展开侧栏" aria-label="展开侧栏">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </label>
   
   <!-- 主内容区 -->
   <main class="main-content {{MAIN_CLASS}} min-h-screen transition-all duration-300">
@@ -191,7 +196,7 @@
   </div>
   
   <script src="/js/home-ui.js?v=82767968"></script>
-  <script src="/js/home-cards.js?v=5173afbd"></script>
+  <script src="/js/home-cards.js?v=272a5c4e"></script>
   <script src="/js/home-submit.js?v=5457a66d"></script>
   <script src="/js/home-search.js?v=4e813200"></script>
   <script src="/js/home-category-nav.js?v=9e465f72"></script>

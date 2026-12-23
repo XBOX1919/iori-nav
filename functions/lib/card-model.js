@@ -106,7 +106,8 @@ export function buildCardViewModel(site) {
       ? site.categoryIds.map(Number).filter(Number.isFinite)
       : (site?.catelog_id ? [Number(site.catelog_id)] : []),
     nameHtml: escapeHTML(rawName),
-    catalogHtml: escapeHTML(primaryCatalog),
+    // 主分类显示完整路径（「父 / 子」），子分类的书签也能看出挂在哪个父分类下
+    catalogHtml: escapeHTML(site?.categoryPath || primaryCatalog),
     categoryNames,
     extraCategoriesHtml,
     descHtml: escapeHTML(rawDesc),

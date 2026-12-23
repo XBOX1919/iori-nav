@@ -1949,7 +1949,34 @@ body .search-dropdown + .home-search-field {
   .rail-offset { margin-left: 72px; }
   #sidebar-toggle:checked ~ .sidebar { margin-left: -72px; }
   #sidebar-toggle:checked ~ .main-content { margin-left: 0; }
+  /* 收起后侧栏整个滑出屏幕，原来唯一的展开按钮跟着走了 —— 这里补一个浮动的展开按钮 */
+  #sidebar-toggle:checked ~ .rail-reopen { display: flex; }
 }
+
+/* 收起侧栏后的浮动「展开」按钮（只在 lg+ 且收起状态出现） */
+.rail-reopen {
+  display: none;
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 60;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+  color: #5a616e;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.rail-reopen:hover { background: #fff; color: #2e7755; }
+.rail-reopen svg { width: 18px; height: 18px; }
+html.dark .rail-reopen { background: rgba(31, 41, 55, 0.9); border-color: rgba(255, 255, 255, 0.1); color: #9aa3af; }
 
 /* ===== 左侧图标栏（72px） ===== */
 .rail-inner {
@@ -1996,6 +2023,39 @@ html.dark .rail-btn { color: #9aa3af; }
 html.dark .rail-item:hover,
 html.dark .rail-btn:hover { background: rgba(255, 255, 255, 0.08); color: #e5e7eb; }
 html.dark .rail-item.active { background: rgba(60, 151, 109, 0.24); color: #7fd1a9; }
+
+/* 子分类：缩进 + 竖向连接线 + 更小的图标，父子关系一眼可辨 */
+.rail-children {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 2px 0;
+}
+.rail-children::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: 4px;
+  bottom: 4px;
+  width: 1.5px;
+  border-radius: 2px;
+  background: rgba(15, 23, 42, 0.12);
+}
+html.dark .rail-children::before { background: rgba(255, 255, 255, 0.12); }
+.rail-item-child {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  margin-left: 10px;
+  z-index: 1;
+}
+.rail-item-child .rail-icon { width: 17px; height: 17px; }
+/* 选中的是子分类时，父项也带一点绿色底，避免「当前在哪」看不出来 */
+.rail-item.has-active-child { background: rgba(60, 151, 109, 0.07); color: #2e7755; }
+html.dark .rail-item.has-active-child { background: rgba(60, 151, 109, 0.14); color: #7fd1a9; }
 
 /* ===== 首页分组区块：每个分类一块白卡 ===== */
 .home-sections { display: flex; flex-direction: column; gap: 14px; }
@@ -2045,8 +2105,71 @@ html.dark .home-group-title { color: #e5e7eb; }
   font-size: 12px;
   font-weight: 500;
   color: #8a909c;
+  margin-left: auto;
 }
 html.dark .home-group-count { background: rgba(255, 255, 255, 0.08); color: #9aa3af; }
+
+/* ===== 块头子分类标签（全部 / 子分类，点只筛本块） ===== */
+.home-group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: 4px;
+}
+.hg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.045);
+  color: #5a616e;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.hg-tab:hover {
+  background: rgba(60, 151, 109, 0.1);
+  border-color: rgba(60, 151, 109, 0.28);
+  color: #2e7755;
+}
+.hg-tab.is-active {
+  background: #3c976d;
+  border-color: #3c976d;
+  color: #fff;
+}
+.hg-tab-count { font-size: 11px; font-weight: 500; opacity: 0.68; }
+.hg-tab.is-active .hg-tab-count { opacity: 0.9; }
+html.dark .hg-tab {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.07);
+  color: #9aa3af;
+}
+html.dark .hg-tab:hover { background: rgba(60, 151, 109, 0.2); color: #7fd1a9; border-color: rgba(60, 151, 109, 0.4); }
+html.dark .hg-tab.is-active { background: #3c976d; color: #fff; }
+
+/* 子分类筛选隐藏的卡片（不复用 .hidden，避免和站内搜索过滤打架） */
+.site-card[data-tab-hidden='true'] { display: none !important; }
+
+@media (max-width: 767px) {
+  /* 手机屏幕窄：标签一行横向滚动，不要把块头挤成两行 */
+  .home-group-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-left: 0;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .home-group-tabs::-webkit-scrollbar { display: none; }
+  .home-group-head { flex-wrap: wrap; row-gap: 6px; }
+}
 
 /* ===== 风格四：紧凑横排白玻璃卡 ===== */
 .site-card.style-4 {

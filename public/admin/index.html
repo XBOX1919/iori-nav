@@ -7,7 +7,7 @@
   <title>书签管理页面</title>
   <link rel="icon" href="/favicon.svg?v=148aafdf" type="image/svg+xml">
   <link rel="stylesheet" href="/css/admin-layout.css?v=42e6c65a" />
-  <link rel="stylesheet" href="/css/admin-forms.css?v=18875ac1" />
+  <link rel="stylesheet" href="/css/admin-forms.css?v=d3cc7480" />
   <link rel="stylesheet" href="/css/admin-card-options.css?v=5cf7b69d" />
   <link rel="stylesheet" href="/css/admin-preview-shell.css?v=d888668e" />
   <link rel="stylesheet" href="/css/admin-preview-controls.css?v=5e3a81c7" />
@@ -298,6 +298,12 @@
             <label for="newCategorySortOrder">排序值(可选):</label>
             <input type="number" id="newCategorySortOrder" placeholder="默认9999" />
           </div>
+          <div class="form-group">
+            <label>分类图标:</label>
+            <div class="icon-picker" id="newCategoryIconPicker" data-target="newCategoryIcon"></div>
+            <input type="hidden" id="newCategoryIcon" value="">
+            <p class="icon-picker-hint">选「自动」时按分类名关键词匹配；图标全部内置，不联网。</p>
+          </div>
           <div class="form-group flex items-center justify-between mt-2 mb-4">
             <label for="newCategoryIsPrivate" class="cursor-pointer select-none text-gray-700 font-medium">私密分类:</label>
             <label class="switch">
@@ -335,6 +341,12 @@
           <div class="form-group">
             <label for="editCategorySortOrder">排序值(可选):</label>
             <input type="number" id="editCategorySortOrder" />
+          </div>
+          <div class="form-group">
+            <label>分类图标:</label>
+            <div class="icon-picker" id="editCategoryIconPicker" data-target="editCategoryIcon"></div>
+            <input type="hidden" id="editCategoryIcon" value="">
+            <p class="icon-picker-hint">选「自动」时按分类名关键词匹配；图标全部内置，不联网。</p>
           </div>
           <div class="form-group flex items-center justify-between mt-2 mb-4">
             <label for="editCategoryIsPrivate"
@@ -1846,7 +1858,8 @@
   <script src="/js/admin-tabs.js?v=4afc6ef0"></script>
   <script src="/js/admin-bookmark-privacy.js?v=306f5fdb"></script>
   <script src="/js/admin.js?v=39f7ce60"></script>
-  <script src="/js/admin-categories.js?v=aa436f47"></script>
+  <script src="/js/category-icons.js?v=dd850b9c"></script>
+  <script src="/js/admin-categories.js?v=2501250c"></script>
   <script src="/js/admin-bookmarks.js?v=514d7af6"></script>
   <script src="/js/admin-batch.js?v=db576dfe"></script>
   <script src="/js/admin-health.js?v=d80593e0"></script>

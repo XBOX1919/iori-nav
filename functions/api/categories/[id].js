@@ -1,6 +1,7 @@
 // functions/api/categories/[id].js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
 import { normalizeCategoryName } from '../../lib/validators';
+import { normalizeCategoryIcon } from '../../lib/category-icons';
 import { isPrivateParentConflict } from '../../lib/category-write';
 import { buildPrivateDescendantStatements } from '../../lib/privacy-guard';
 import { CATEGORY_CYCLE_GUARD_ERROR } from '../../lib/schema-migration';
@@ -139,12 +140,15 @@ export async function onRequestPut(context) {
 
     sort_order = normalizeSortOrder(sort_order);
     const isPrivate = parentCategory?.is_private === 1 ? 1 : (body.is_private ? 1 : 0);
+    // icon 未传时保持原值（COALESCE 兜住 null），传空串 = 回到「按名称自动匹配」
+    const iconProvided = Object.prototype.hasOwnProperty.call(body, 'icon');
+    const icon = iconProvided ? normalizeCategoryIcon(body.icon) : null;
 
     // batch 内零行更新不会触发回滚。改名和私密传播也必须以父级仍在为条件。
     const batchStmts = [
-      env.NAV_DB.prepare(`UPDATE category SET catelog = ?, sort_order = ?, parent_id = ?, is_private = ?
+      env.NAV_DB.prepare(`UPDATE category SET catelog = ?, sort_order = ?, parent_id = ?, is_private = ?, icon = COALESCE(?, icon)
         WHERE id = ? AND (? = 0 OR EXISTS (SELECT 1 FROM category WHERE id = ?))`)
-        .bind(catelog, sort_order, parentId, isPrivate, categoryId, parentId, parentId),
+        .bind(catelog, sort_order, parentId, isPrivate, icon, categoryId, parentId, parentId),
       env.NAV_DB.prepare(`UPDATE sites SET catelog_name = ? WHERE catelog_id = ?
         AND EXISTS (SELECT 1 FROM category WHERE id = sites.catelog_id AND parent_id = ?)`)
         .bind(catelog, categoryId, parentId),

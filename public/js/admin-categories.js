@@ -64,6 +64,8 @@ function initCategoryEvents() {
             }
             const modal = document.getElementById('addCategoryModal');
             if (modal) {
+                // 每次打开都重置成「自动」，避免上一次选的图标残留
+                renderCategoryIconPicker('newCategoryIconPicker', 'newCategoryIcon', '');
                 modal.style.display = 'block';
                 document.body.classList.add('modal-open');
             }
@@ -188,6 +190,13 @@ function renderCategoryCards(categories) {
         // Private Icon
         const privateIcon = item.is_private ? `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-2 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" title="私密分类"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>` : '';
 
+        // 当前图标（自定义优先，否则按名称自动匹配），存取都走 category-icons.js 这一份数据
+        const iconLib = getCategoryIconLib();
+        const iconKey = iconLib ? iconLib.pickCategoryIcon(item.catelog, item.icon) : 'tag';
+        const iconHtml = iconLib
+            ? `<span class="admin-cat-icon${item.icon ? '' : ' is-auto'}" title="${item.icon ? `自定义图标：${iconLib.CATEGORY_ICONS[item.icon]?.label || item.icon}` : '按分类名自动匹配'}">${iconLib.renderCategoryIconSvg(iconKey, 'admin-cat-icon-svg')}</span>`
+            : '';
+
         card.className = 'site-card group bg-white border border-primary-100/60 rounded-xl shadow-sm overflow-hidden relative cursor-move';
         card.draggable = true;
         card.dataset.id = item.id;
@@ -210,6 +219,7 @@ function renderCategoryCards(categories) {
             <div class="p-5">
                 <div class="flex items-center justify-between mb-2">
                     <div class="flex items-center min-w-0">
+                        ${iconHtml}
                         <h3 class="text-lg font-medium text-gray-900 truncate" title="${safeName}">${safeName}</h3>
                         ${privateIcon}
                     </div>
@@ -267,6 +277,8 @@ function bindCategoryEvents() {
                 if (typeof window.createCascadingDropdown === 'function') {
                     window.createCascadingDropdown('editCategoryParentWrapper', 'editCategoryParent', window.categoriesTree, category.parent_id || '0', category.id);
                 }
+
+                renderCategoryIconPicker('editCategoryIconPicker', 'editCategoryIcon', category.icon || '');
 
                 document.getElementById('editCategoryModal').style.display = 'block';
                 document.body.classList.add('modal-open');
@@ -455,6 +467,54 @@ function saveCategorySortOrder() {
 }
 
 
+// ========== 分类图标选择器 ==========
+// 图标库来自 /js/category-icons.js（由 functions/lib/category-icons.js 生成），全部离线内置。
+function getCategoryIconLib() {
+    return window.IoriCategoryIcons || null;
+}
+
+function renderCategoryIconPicker(containerId, inputId, currentKey) {
+    const container = document.getElementById(containerId);
+    const input = document.getElementById(inputId);
+    const lib = getCategoryIconLib();
+    if (!container || !input) return;
+
+    const selected = lib ? lib.normalizeCategoryIcon(currentKey) : '';
+    input.value = selected;
+    container.innerHTML = '';
+
+    if (!lib) {
+        container.innerHTML = '<span class="icon-picker-empty">图标库未加载，刷新页面试试</span>';
+        return;
+    }
+
+    Object.entries(lib.CATEGORY_ICONS).forEach(([key, icon]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `icon-picker-item${key === selected || (key === 'auto' && selected === '') ? ' is-selected' : ''}`;
+        btn.dataset.iconKey = key;
+        btn.title = icon.label || key;
+        btn.setAttribute('aria-label', icon.label || key);
+        btn.innerHTML = key === 'auto'
+            ? '<span class="icon-picker-auto">自动</span>'
+            : lib.renderCategoryIconSvg(key, 'icon-picker-svg');
+        container.appendChild(btn);
+    });
+
+    if (container.dataset.bound === 'true') return;
+    container.dataset.bound = 'true';
+    container.addEventListener('click', (event) => {
+        const btn = event.target.closest('.icon-picker-item');
+        if (!btn) return;
+        const key = btn.dataset.iconKey === 'auto' ? '' : btn.dataset.iconKey;
+        const targetInput = document.getElementById(container.dataset.target || inputId);
+        if (targetInput) targetInput.value = key;
+        container.querySelectorAll('.icon-picker-item').forEach(item => {
+            item.classList.toggle('is-selected', item === btn);
+        });
+    });
+}
+
 // ========== 编辑分类功能 ==========
 const editCategoryModal = document.getElementById('editCategoryModal');
 const closeEditCategoryModal = document.getElementById('closeEditCategoryModal');
@@ -500,7 +560,8 @@ if (editCategoryForm) {
         const payload = {
             catelog: categoryName,
             parent_id: parentId,
-            is_private: isPrivate
+            is_private: isPrivate,
+            icon: document.getElementById('editCategoryIcon')?.value || ''
         };
 
         if (sortOrder !== '') {
@@ -572,7 +633,8 @@ if (addCategoryForm) {
         const payload = {
             catelog: categoryName,
             parent_id: parentId,
-            is_private: isPrivate
+            is_private: isPrivate,
+            icon: document.getElementById('newCategoryIcon')?.value || ''
         };
 
         if (sortOrder !== '') {

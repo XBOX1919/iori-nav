@@ -361,7 +361,8 @@ test('import maps Chrome root bookmarks into a root category', async () => {
   assert.equal(response.status, 201, body.message);
   assert.match(body.message, /新增 1 个/);
   assert.ok(categoryInsertCall);
-  assert.deepEqual(categoryInsertCall.params, ['默认', 9999, 0, 0, 0, 0]);
+  // 绑定顺序：catelog, sort_order, parent_id, is_private, icon, parentId 校验值, parentId 校验值
+  assert.deepEqual(categoryInsertCall.params, ['默认', 9999, 0, 0, '', 0, 0]);
   assert.ok(siteInsertCall);
   assert.equal(siteInsertCall.params.at(-1), 30);
   assert.match(siteInsertCall.sql, /SELECT \?, \?, \?, \?, id, catelog/);

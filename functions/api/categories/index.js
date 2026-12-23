@@ -27,11 +27,11 @@ export async function onRequestGet(context) {
     // 列表与总数互不依赖，并行执行省一次 D1 往返
     const [{ results }, countResult] = await Promise.all([
       env.NAV_DB.prepare(`
-        SELECT c.id, c.catelog, c.sort_order, c.parent_id, c.is_private, COUNT(s.id) AS site_count
+        SELECT c.id, c.catelog, c.sort_order, c.parent_id, c.is_private, c.icon, COUNT(s.id) AS site_count
         FROM category c
         ${siteJoin}
         ${categoryFilter}
-        GROUP BY c.id, c.catelog, c.sort_order, c.parent_id, c.is_private
+        GROUP BY c.id, c.catelog, c.sort_order, c.parent_id, c.is_private, c.icon
         ORDER BY c.sort_order ASC, c.create_time DESC
         LIMIT ? OFFSET ?
       `).bind(pageSize, offset).all(),
