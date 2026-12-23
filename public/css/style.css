@@ -202,6 +202,68 @@ html.dark body.custom-wallpaper .sidebar {
   border: 2px solid #416d9d !important;
 }
 
+/* 隐藏描述时，悬停显示描述气泡。
+   contain: content 自带 paint containment 会把气泡裁掉，这里对带气泡的卡片放宽为 layout+style。 */
+.site-card.has-desc-tip {
+  contain: layout style;
+  overflow: visible;
+  position: relative;
+}
+
+.site-desc-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  width: max-content;
+  max-width: min(260px, 60vw);
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background-color: rgba(17, 24, 39, 0.92);
+  color: #f9fafb;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+}
+
+.site-desc-tip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: rgba(17, 24, 39, 0.92);
+}
+
+.site-card.has-desc-tip:hover .site-desc-tip,
+.site-card.has-desc-tip:focus-within .site-desc-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+html.dark .site-desc-tip {
+  background-color: rgba(241, 245, 249, 0.94);
+  color: #111827;
+}
+
+html.dark .site-desc-tip::after {
+  border-top-color: rgba(241, 245, 249, 0.94);
+}
+
 .site-card-content {
   padding: var(--card-padding);
   flex: 1; /* 占据卡片所有垂直空间 */
@@ -633,6 +695,8 @@ html.dark .site-card.style-3 {
   text-align: center;
 }
 
+/* 图标方块随卡片宽度缩放（容器查询）：窄屏 46px，宽屏最多 68px，
+   高分屏 / 系统缩放变小时卡片变窄，图标也一起收，不会撑出格子。 */
 .site-card.style-3 .site-icon {
   display: flex;
   align-items: center;
@@ -650,16 +714,21 @@ html.dark .site-card.style-3 {
   flex-shrink: 0;
 }
 
+@supports (width: 1cqw) {
+  .site-card.style-3 .site-icon {
+    width: clamp(46px, 34cqw, 74px);
+  }
+}
+
 .site-card.style-3 .site-icon img,
 .site-card.style-3 .site-icon div {
-  width: 34px !important;
-  height: 34px !important;
-  max-width: 65%;
-  max-height: 65%;
+  width: 58% !important;
+  height: 58% !important;
+  max-width: 44px;
+  max-height: 44px;
   margin: 0 auto;
   border-radius: 6px;
   font-size: 1rem;
-  line-height: 34px;
   object-fit: contain;
 }
 
@@ -676,17 +745,24 @@ html.dark .site-card.style-3 {
 }
 
 .site-card.style-3 .site-title {
-  display: block;
+  /* 两行截断：同样宽度下比单行多显示一倍字符，且固定两行高度，卡片不会忽高忽低。 */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   width: 100%;
   padding: 0 2px;
   overflow: hidden;
+  min-height: 2.7em;
+  max-height: 2.7em;
   font-family: 'Geist', 'Satoshi', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
   text-align: center;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   transform: none !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -710,19 +786,27 @@ body.custom-wallpaper .site-card.style-3 .site-title {
 }
 
 @media (min-width: 768px) {
+  /* 风格三网格铺满容器：卡片宽度 = 容器宽度 / 列数，随视口宽度与系统缩放自动变化，
+     不再固定 92px，避免 1080p / 2K 屏两侧空出一大片尺寸。 */
   #sitesGrid.desktop-card-style3 {
-    width: fit-content;
+    width: 100%;
     max-width: 100%;
-    margin-right: auto;
-    margin-left: auto;
-    gap: 16px;
+    margin-inline: auto;
+    gap: clamp(12px, 1vw, 20px);
   }
 
   #sitesGrid.desktop-card-style3 .site-card {
-    width: 92px;
-    max-width: 100%;
+    width: 100%;
+    max-width: none;
   }
 
+}
+
+/* 风格三（纯图标、无卡片底色）在宽屏上用满可用宽度；窄屏仍保持 7xl，避免拥挤。 */
+@media (min-width: 1200px) {
+  body.desktop-page-style3 .main-content > section {
+    max-width: 96rem;
+  }
 }
 
 @media (max-width: 767px) {

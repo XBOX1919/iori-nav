@@ -281,6 +281,11 @@
 
         const descHtml = cardConfig.hideDesc ? '' : `<p class="${cardConfig.descClass}" title="${site.descHtml}">${site.descHtml}</p>`;
 
+        // 隐藏描述时用悬停气泡补回内容（与 SSR 输出保持一致）
+        const descTipHtml = cardConfig.hideDesc && site.hasDesc
+          ? `<span class="site-desc-tip" role="tooltip">${site.descHtml}</span>`
+          : '';
+
         const linksHtml = cardConfig.hideLinks ? '' : `
           <div class="${cardConfig.linkRowClass}">
             <span class="${cardConfig.urlTextClass}" title="${site.displayUrlHtml}">${site.displayUrlHtml}</span>
@@ -297,7 +302,7 @@
                 </span>`;
 
         const card = document.createElement('div');
-        card.className = `${cardConfig.baseCardClass} ${cardConfig.frostedClass} ${cardConfig.cardStyleClass} card-anim-enter`;
+        card.className = `${cardConfig.baseCardClass} ${cardConfig.frostedClass} ${cardConfig.cardStyleClass} card-anim-enter${descTipHtml ? ' has-desc-tip' : ''}`;
         prepareCardAnimation(card, index, animationType);
         bindCardAnimationCleanup(card);
 
@@ -320,6 +325,7 @@
           </a>
           ${linksHtml}
         </div>
+        ${descTipHtml}
         `;
 
         sitesGrid.appendChild(card);

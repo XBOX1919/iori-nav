@@ -19,6 +19,13 @@ export function renderSiteCards(sites, settings) {
 
     const descHtml = config.hideDesc ? '' : `<p class="${config.descClass}" title="${card.descHtml}">${card.descHtml}</p>`;
 
+    // 描述被隐藏时（含风格三固定隐藏）改为悬停气泡，鼠标停在卡片上即可看到内容，
+    // 既不占卡片高度，也不会像原生 title 那样等 1 秒才出现。
+    const showDescTip = config.hideDesc && card.hasDesc;
+    const descTipHtml = showDescTip
+      ? `<span class="site-desc-tip" role="tooltip">${card.descHtml}</span>`
+      : '';
+
     const linksHtml = config.hideLinks ? '' : `
       <div class="${config.linkRowClass}">
         <span class="${config.urlTextClass}" title="${card.displayUrlHtml}">${card.displayUrlHtml}</span>
@@ -35,7 +42,7 @@ export function renderSiteCards(sites, settings) {
       </span>`;
 
     return `
-      <div class="${config.baseCardClass} ${config.frostedClass} ${config.cardStyleClass} card-anim-enter" data-id="${card.id}">
+      <div class="${config.baseCardClass} ${config.frostedClass} ${config.cardStyleClass} card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}">
         <div class="site-card-content">
           <a href="${card.urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} class="block">
             <div class="flex items-start">
@@ -55,6 +62,7 @@ export function renderSiteCards(sites, settings) {
           </a>
           ${linksHtml}
         </div>
+        ${descTipHtml}
       </div>`;
   }).join('');
 }

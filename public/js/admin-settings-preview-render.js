@@ -131,6 +131,10 @@
       const hideCardCategory = isNavigationTileStyle || settings.hideCardCategory;
       const hideCardDesc = isNavigationTileStyle || settings.hideCardDesc;
       const hideCardLinks = isNavigationTileStyle || settings.hideCardLinks;
+      // 隐藏描述时用悬停气泡补回内容，和线上首页行为一致
+      const descTipHtml = hideCardDesc && card.desc
+        ? `<span class="site-desc-tip" role="tooltip">${shared.escapeHTML(card.desc)}</span>`
+        : '';
       const initial = shared.escapeHTML(card.name.slice(0, 1).toUpperCase() || '站');
       const nameHtml = shared.escapeHTML(card.name);
       const urlHtml = shared.escapeHTML(card.url);
@@ -151,6 +155,7 @@
         settings.cardStyle === 'style2' ? 'style-2' : (isNavigationTileStyle ? 'style-3' : ''),
         isFrosted ? 'frosted frosted-glass-effect' : '',
         hideCardDesc ? 'is-desc-hidden' : '',
+        descTipHtml ? 'has-desc-tip' : '',
         hideCardLinks ? 'is-links-hidden' : '',
       ].filter(Boolean).join(' ');
       const copyButtonClass = card.hasValidUrl
@@ -188,6 +193,7 @@
             </a>
             ${linkHtml}
           </div>
+          ${descTipHtml}
         </article>`;
     }).join('');
 

@@ -44,7 +44,10 @@ test('renderSiteCards reflects layout options used by SSR cards', () => {
 
   assert.match(html, /frosted-glass-effect/);
   assert.match(html, /style-2/);
-  assert.doesNotMatch(html, /Hidden/);
+  // 隐藏描述不再渲染段落，但描述内容保留在悬停气泡里（鼠标停留可见）
+  assert.doesNotMatch(html, /<p class="[^"]*desc/);
+  assert.match(html, /has-desc-tip/);
+  assert.match(html, /class="site-desc-tip"[^>]*>Hidden</);
   assert.doesNotMatch(html, /copy-btn/);
 });
 
@@ -74,7 +77,9 @@ test('style three renders compact navigation tiles and hides secondary content',
   assert.equal(config.frostedClass, '');
   assert.match(html, /style-3/);
   assert.doesNotMatch(html, /frosted-glass-effect/);
-  assert.doesNotMatch(html, /Hidden|Tools|copy-btn/);
+  // 分类与链接仍然隐藏；描述改为悬停气泡展示
+  assert.doesNotMatch(html, /Tools|copy-btn/);
+  assert.match(html, /class="site-desc-tip"[^>]*>Hidden</);
 });
 
 test('style three with frosted glass uses translucent treatment', () => {
