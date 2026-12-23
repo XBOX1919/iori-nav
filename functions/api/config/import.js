@@ -13,6 +13,7 @@ import {
 } from '../../lib/validators';
 import { buildPrivateDescendantStatements } from '../../lib/privacy-guard';
 import { insertImportCategories, isPrivateParentConflict } from '../../lib/category-write';
+import { normalizeCategoryIcon } from '../../lib/category-icons';
 
 function getImportIdKey(value) {
     return String(value ?? '');
@@ -192,7 +193,8 @@ export async function onRequestPost(context) {
             let target = siblings.get(key);
             if (!target) {
                 target = { id: batchKey + newCategories.length, catelog: name, parent_id: parentId,
-                    sort_order: normalizeSortOrder(cat.sort_order), is_private: isPrivate };
+                    sort_order: normalizeSortOrder(cat.sort_order), is_private: isPrivate,
+                    icon: normalizeCategoryIcon(cat.icon) };
                 siblings.set(key, target);
                 newCategories.push(target);
             } else if (isPrivate && !target.is_private) {

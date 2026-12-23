@@ -131,7 +131,7 @@ export function validateBookmarkExportForImport(data) {
 export async function fetchBookmarkExport(env, options = {}) {
     const includePrivate = options.includePrivate === true;
 
-    let categoryQuery = 'SELECT id, catelog, sort_order, parent_id, is_private FROM category';
+    let categoryQuery = 'SELECT id, catelog, sort_order, parent_id, is_private, icon FROM category';
     let sitesQuery = 'SELECT id, name, url, logo, desc, catelog_id, sort_order, is_private FROM sites';
 
     if (!includePrivate) {

@@ -15,20 +15,20 @@ export function isPrivateParentConflict(error) {
 export async function insertImportCategories(db, categories) {
   if (categories.length === 1) {
     const [item] = categories;
-    const { meta } = await insertCategory(db, item.catelog, item.sort_order, item.parent_id, item.is_private);
+    const { meta } = await insertCategory(db, item.catelog, item.sort_order, item.parent_id, item.is_private, item.icon);
     if (meta.changes === 0) return false;
     item.id = meta.last_row_id;
     return true;
   }
   const statements = categories.map(item => {
     const parent = item.parent_id;
-    const insert = 'INSERT INTO category (catelog, sort_order, parent_id, is_private, sync_key)';
+    const insert = 'INSERT INTO category (catelog, sort_order, parent_id, is_private, icon, sync_key)';
     if (typeof parent === 'string') {
-      return db.prepare(`${insert} SELECT ?, ?, id, ?, ? FROM category WHERE sync_key = ?`)
-        .bind(item.catelog, item.sort_order, item.is_private, item.id, parent);
+      return db.prepare(`${insert} SELECT ?, ?, id, ?, ?, ? FROM category WHERE sync_key = ?`)
+        .bind(item.catelog, item.sort_order, item.is_private, item.icon || '', item.id, parent);
     }
-    return db.prepare(`${insert} SELECT ?, ?, ?, ?, ? WHERE ? = 0 OR EXISTS (SELECT 1 FROM category WHERE id = ?)`)
-      .bind(item.catelog, item.sort_order, parent, item.is_private, item.id, parent, parent);
+    return db.prepare(`${insert} SELECT ?, ?, ?, ?, ?, ? WHERE ? = 0 OR EXISTS (SELECT 1 FROM category WHERE id = ?)`)
+      .bind(item.catelog, item.sort_order, parent, item.is_private, item.icon || '', item.id, parent, parent);
   });
   statements.push(db.prepare('UPDATE category SET sync_key = NULL WHERE sync_key IN (SELECT value FROM json_each(?))')
     .bind(JSON.stringify(categories.map(item => item.id))));
