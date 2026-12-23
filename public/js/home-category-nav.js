@@ -204,7 +204,8 @@
       e.preventDefault();
       const href = link.getAttribute('href');
       const catalogId = link.getAttribute('data-id');
-      const catalogName = link.textContent.trim();
+      // 侧栏改成了 72px 图标栏，链接里只有图标，名称放在 title / aria-label 上
+      const catalogName = (link.getAttribute('title') || link.getAttribute('aria-label') || link.textContent).trim();
 
       Home.closeSidebarMenu?.();
 
@@ -317,6 +318,12 @@
           const linkId = link.getAttribute('data-id');
           const isActive = (!catalogId && !linkId) || (String(linkId) === String(catalogId));
 
+          // 图标栏只用 .active 一个状态类，颜色由 style.css 的 .rail-item.active 控制
+          if (link.closest('.rail-nav')) {
+            link.classList.toggle('active', isActive);
+            return;
+          }
+
           if (isActive) {
             link.classList.remove('hover:bg-gray-100', 'text-gray-700', 'dark:hover:bg-gray-800', 'dark:text-gray-300');
             link.classList.add('bg-secondary-100', 'text-primary-700', 'dark:bg-gray-800', 'dark:text-primary-400');
@@ -372,7 +379,7 @@
       const link = document.querySelector(`a[data-id="${lastId}"]`);
 
       if (link) {
-        const catalogName = link.innerText.trim();
+        const catalogName = (link.getAttribute('title') || link.getAttribute('aria-label') || link.innerText || '').trim();
         const filteredSites = cardController.getSitesForCatalog(lastId);
 
         cardController.setActiveCatalogId(lastId);

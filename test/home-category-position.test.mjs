@@ -133,9 +133,9 @@ test('home grid uses configured mobile card columns', async () => {
     { key: 'mobile_layout_card_style', value: 'style3' },
   ]);
 
-  assert.match(oneColHtml, /id="sitesGrid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style2/);
-  assert.match(threeColHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style2/);
-  assert.match(fourColHtml, /id="sitesGrid" class="grid grid-cols-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style3/);
+  assert.match(oneColHtml, /class="sites-grid grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style2/);
+  assert.match(threeColHtml, /class="sites-grid grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style2/);
+  assert.match(fourColHtml, /class="sites-grid grid grid-cols-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style3/);
 });
 
 test('home grid accepts arbitrary desktop column counts', async () => {
@@ -146,9 +146,9 @@ test('home grid accepts arbitrary desktop column counts', async () => {
     { key: 'layout_grid_cols', value: '99' },
   ]);
 
-  assert.match(nineColHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9/);
+  assert.match(nineColHtml, /class="sites-grid grid grid-cols-3 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9/);
   // 越界值回落默认 4 列
-  assert.match(cappedHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4/);
+  assert.match(cappedHtml, /class="sites-grid grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4/);
 });
 
 test('home grid applies custom icon size through a CSS variable', async () => {
@@ -159,8 +159,8 @@ test('home grid applies custom icon size through a CSS variable', async () => {
   const autoHtml = await renderHome([]);
 
   assert.match(html, /card-icon-custom/);
-  assert.match(html, /@media \(min-width: 768px\) \{ #sitesGrid\.card-icon-custom \{ --card-icon-size: 48px; \} \}/);
-  assert.match(html, /@media \(max-width: 767px\) \{ #sitesGrid\.card-icon-custom \{ --card-icon-size: 32px; \} \}/);
+  assert.match(html, /@media \(min-width: 768px\) \{ #sitesGrid \{ --card-icon-size: 48px; \} \}/);
+  assert.match(html, /@media \(max-width: 767px\) \{ #sitesGrid \{ --card-icon-size: 32px; \} \}/);
   assert.doesNotMatch(autoHtml, /card-icon-custom/);
 });
 
@@ -169,7 +169,7 @@ test('home grid marks the configured mobile card style', async () => {
     { key: 'mobile_layout_card_style', value: 'style1' },
   ]);
 
-  assert.match(styleOneHtml, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style1/);
+  assert.match(styleOneHtml, /class="sites-grid grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style1/);
 });
 
 test('home grid marks style three independently for desktop and mobile', async () => {
@@ -178,7 +178,7 @@ test('home grid marks style three independently for desktop and mobile', async (
     { key: 'mobile_layout_card_style', value: 'style3' },
   ]);
 
-  assert.match(html, /id="sitesGrid" class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style3 desktop-card-style3/);
+  assert.match(html, /class="sites-grid grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style3 desktop-card-style3/);
   assert.match(html, /class="site-card[^"\n]*style-3/);
   assert.match(html, /desktop-page-style3 mobile-page-style3/);
   assert.match(html, /class="home-search-shell/);
@@ -309,6 +309,29 @@ test('home category navigation can render in the left sidebar', async () => {
   ]);
 
   assert.equal(html.includes('id="horizontalCategoryNav"'), false);
-  assert.equal(html.includes('lg:ml-64'), true);
+  assert.equal(html.includes('rail-offset'), true);
   assert.equal(html.includes('min-[550px]:hidden'), false);
+});
+
+test('home renders one white block per category with rail navigation', async () => {
+  const html = await renderHome([]);
+
+  // 每个分类一块 .home-group，块头是竖条 + 分类名 + 数量
+  assert.match(html, /<section class="home-group" data-group-id="/);
+  assert.match(html, /<span class="home-group-mark" aria-hidden="true"><\/span>/);
+  assert.match(html, /<span class="home-group-count">\d+<\/span>/);
+  assert.match(html, /<div class="sites-grid [^"]*" data-group-grid="/);
+  // 侧栏是 72px 图标栏，分类项是带 title 的图标按钮
+  assert.match(html, /class="rail-item[^"]*"[\s\S]{0,160}title="/);
+});
+
+test('home style four renders compact cards and grid class', async () => {
+  const html = await renderHome([
+    { key: 'layout_card_style', value: 'style4' },
+  ]);
+
+  assert.match(html, /desktop-card-style4/);
+  assert.match(html, /justify-items-stretch/);
+  assert.match(html, /class="site-card style-4/);
+  assert.match(html, /class="s4-icon"/);
 });

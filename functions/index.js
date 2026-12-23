@@ -3,9 +3,10 @@ import { isAdminAuthenticated, getHomeCacheKey, getHomeStaleCacheKey, clearHomeC
 import { FONT_MAP, HOME_STALE_CACHE_TTL } from './constants';
 import { escapeHTML, sanitizeUrl, normalizeSortOrder, getStyleStr, sanitizeStyleColor } from './lib/utils';
 import { getSettingsKeys, parseSettings } from './lib/settings-parser';
-import { renderHorizontalMenu, renderVerticalMenu } from './lib/menu-renderer';
+import { renderHorizontalMenu } from './lib/menu-renderer';
 import { renderSearchBox } from './lib/search-renderer';
 import { renderSiteCards, renderEmptyState } from './lib/card-renderer';
+import { groupSitesByCategory, renderHomeSections, pickCategoryIcon, renderIconSvg } from './lib/home-groups';
 import { buildCardHydrationState } from './lib/card-model';
 import { ensureSchemaReady } from './lib/schema-migration';
 import { resolveWallpaperUrl } from './lib/wallpaper-defaults';
@@ -324,12 +325,19 @@ export async function onRequest(context) {
       <a href="?catalog=all" class="nav-btn ${allLinkClass} ${allLinkActiveMarker}">全部</a>
     </div>`;
   const horizontalCatalogMarkup = horizontalAllLink + renderHorizontalMenu(rootCategories, currentCatalogName);
-  const catalogLinkMarkup = renderVerticalMenu(rootCategories, currentCatalogName, isCustomWallpaper);
-
-  // === 10. 生成站点卡片 HTML ===
-  let sitesGridMarkup = sites.length > 0
-    ? renderSiteCards(sites, S)
-    : renderEmptyState(categories.length, S.home_hide_admin);
+  // 左侧栏改成 72px 图标栏：只出图标，名称放 title/hover 提示，把横向空间让给卡片
+  const railIconClass = 'rail-icon';
+  const railItemMarkup = (cat, level = 0) => {
+    const isActive = catalogExists && String(cat.id) === String(requestedCatalogId);
+    const children = cat.children?.length ? cat.children.map(child => railItemMarkup(child, level + 1)).join('') : '';
+    return `
+      <a href="?catalog=${encodeURIComponent(String(cat.id))}" data-id="${cat.id}" title="${escapeHTML(cat.catelog)}"
+        class="rail-item${level > 0 ? ' rail-item-child' : ''}${isActive ? ' active' : ''}"
+        aria-label="${escapeHTML(cat.catelog)}">
+        ${renderIconSvg(pickCategoryIcon(cat.catelog), railIconClass)}
+      </a>${children}`;
+  };
+  const catalogLinkMarkup = rootCategories.map(cat => railItemMarkup(cat)).join('');
 
   // === 11. 计算 Grid 列数 ===
   // 列数可自定义（桌面 2–12，手机 1–6）。这里把每档列数的完整 Tailwind 类写死成常量表，
@@ -375,12 +383,24 @@ export async function onRequest(context) {
   const mobileIconSize = normalizeIconSize(S.mobile_card_icon_size);
   const iconSizeClass = desktopIconSize || mobileIconSize ? 'card-icon-custom' : '';
   const getCardStyleGridClass = (style, prefix) => {
+    if (style === 'style4') return `${prefix}-card-style4`;
     if (style === 'style3') return `${prefix}-card-style3`;
     return style === 'style2' ? `${prefix}-card-style2` : `${prefix}-card-style1`;
   };
   const mobileCardStyleClass = getCardStyleGridClass(S.mobile_layout_card_style, 'mobile');
   const desktopCardStyleClass = getCardStyleGridClass(S.layout_card_style, 'desktop');
-  let gridClass = `grid ${getMobileGridClass(mobileGridCols)} ${getDesktopGridClass(desktopGridCols)} ${mobileCardStyleClass} ${desktopCardStyleClass} ${iconSizeClass} gap-3 sm:gap-6 justify-items-center`.replace(/\s+/g, ' ').trim();
+  // 风格四是「左图标 + 标题 + 单行描述」的横条卡，需要铺满整格，不再居中收缩
+  const isCompactStyle = S.layout_card_style === 'style4';
+  let gridClass = `grid ${getMobileGridClass(mobileGridCols)} ${getDesktopGridClass(desktopGridCols)} ${mobileCardStyleClass} ${desktopCardStyleClass} ${iconSizeClass} gap-3 sm:gap-4 ${isCompactStyle ? 'justify-items-stretch' : 'justify-items-center'}`.replace(/\s+/g, ' ').trim();
+
+  // === 11b. 生成首页分组区块 ===
+  // 每个分类一块白卡（块头：主色竖条 + 分类名 + 数量），块内是紧凑卡片网格。
+  const siteGroups = groupSitesByCategory(sites, rootCategories);
+  let sitesGridMarkup = sites.length > 0
+    ? renderHomeSections(siteGroups, gridClass, groupSites => renderSiteCards(groupSites, S))
+    : renderEmptyState(categories.length, S.home_hide_admin);
+  // 前端按需重渲染时要用的分组骨架（只暴露 id / 名称，站点数据继续走 IORI_SITES）
+  const groupsJson = JSON.stringify(siteGroups.map(group => ({ id: group.id, name: group.name }))).replace(/</g, '\\u003c');
 
   // === 12. 计算文本和统计信息 ===
   const headingPlainText = currentCatalogName ? `${currentCatalogName} · ${sites.length} 个书签` : `全部收藏 · ${sites.length} 个书签`;
@@ -451,7 +471,9 @@ export async function onRequest(context) {
 
   // === 15. 布局控制 ===
   let sidebarClass = '';
-  let mainClass = 'lg:ml-64';
+  // 侧栏现在是 72px 图标栏，主内容让出 72px（原来是 w-64 = 16rem）。
+  // 这段偏移写在 style.css 的 `.rail-sidebar ~ .main-content` 里，这里只留一个标记类。
+  let mainClass = 'rail-offset';
   let sidebarToggleClass = '';
   let mobileToggleVisibilityClass = 'lg:hidden';
   let adminIconHtml = '';
@@ -592,9 +614,9 @@ export async function onRequest(context) {
     if (desktopCardDescStyle) customCardCss += `@media (min-width: 768px) { .site-card p { ${desktopCardDescStyle} } }`;
     if (mobileCardDescStyle) customCardCss += `@media (max-width: 767px) { .site-card p { ${mobileCardDescStyle} } }`;
   }
-  // 自定义图标尺寸：只写 CSS 变量，具体尺寸规则在 style.css 的 .card-icon-custom 里
-  if (desktopIconSize) customCardCss += `@media (min-width: 768px) { #sitesGrid.card-icon-custom { --card-icon-size: ${desktopIconSize}px; } }`;
-  if (mobileIconSize) customCardCss += `@media (max-width: 767px) { #sitesGrid.card-icon-custom { --card-icon-size: ${mobileIconSize}px; } }`;
+  // 自定义图标尺寸：变量写在 #sitesGrid 上（分组后卡片网格是它的子元素，变量会继承下去）
+  if (desktopIconSize) customCardCss += `@media (min-width: 768px) { #sitesGrid { --card-icon-size: ${desktopIconSize}px; } }`;
+  if (mobileIconSize) customCardCss += `@media (max-width: 767px) { #sitesGrid { --card-icon-size: ${mobileIconSize}px; } }`;
   if (customCardCss) headInjections += `<style>${customCardCss}</style>`;
 
   // 全局站点卡片视图模型与布局配置：直接序列化后注入到 main.js 之前
@@ -639,7 +661,7 @@ export async function onRequest(context) {
   } else {
     html = html.replace(
       mainJsMarker,
-      () => `<script>window.IORI_SITES=${safeSitesJson};window.IORI_CARD_CONFIGS=${safeCardConfigsJson};window.IORI_LAYOUT_CONFIG=${safeLayoutConfigJson};</script>\n  ${mainJsMarker}`
+      () => `<script>window.IORI_SITES=${safeSitesJson};window.IORI_GROUPS=${groupsJson};window.IORI_CARD_CONFIGS=${safeCardConfigsJson};window.IORI_LAYOUT_CONFIG=${safeLayoutConfigJson};</script>\n  ${mainJsMarker}`
     );
   }
 
@@ -660,6 +682,7 @@ export async function onRequest(context) {
     'OG_IMAGE_URL': escapeHTML(ogImageUrl),
     'FOOTER_TEXT': escapeHTML(footerText),
     'CATALOG_EXISTS': catalogExists ? 'true' : 'false',
+    'ALL_ACTIVE_CLASS': catalogExists ? '' : ' active',
     'CATALOG_LINKS': catalogLinkMarkup,
     'SUBMISSION_CLASS': submissionClass,
     'HEADING_TEXT': headingText,
@@ -679,7 +702,6 @@ export async function onRequest(context) {
     'SIDEBAR_TOGGLE_CLASS': sidebarToggleClass,
   };
   html = html.replace(/\{\{(\w+)\}\}/g, (_, key) => replacements[key] ?? '');
-  html = html.replace('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6', gridClass);
 
   // 压缩标签间空白，减小 HTML 体积（项目无 <pre>/<textarea>，安全）
   html = html.replace(/>\s+</g, '><');

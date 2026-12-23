@@ -125,10 +125,70 @@
       return;
     }
 
+    grid.innerHTML = Array.from(groupCardsByCategory(cards).entries()).map(([name, list]) => `
+      <section class="home-group" data-group-name="${shared.escapeHTML(name)}">
+        <header class="home-group-head">
+          <h2 class="home-group-title"><span class="home-group-mark" aria-hidden="true"></span>${shared.escapeHTML(name)}</h2>
+          <span class="home-group-count">${list.length}</span>
+        </header>
+        <div class="sites-grid preview-group-grid">${list.map(card => buildPreviewCardHtml(card, settings)).join('')}</div>
+      </section>`).join('');
+    grid.classList.add('has-sections');
+
+    grid.querySelectorAll('.site-title').forEach(title => {
+      shared.applyTextStyle(title, settings.cardTitleFont, settings.cardTitleSize, settings.cardTitleColor);
+    });
+    grid.querySelectorAll('.preview-desc').forEach(desc => {
+      shared.applyTextStyle(desc, settings.cardDescFont, settings.cardDescSize, settings.cardDescColor);
+    });
+    grid.querySelectorAll('.s4-name').forEach(name => {
+      shared.applyTextStyle(name, settings.cardTitleFont, settings.cardTitleSize, settings.cardTitleColor);
+    });
+  }
+
+  // 预览按分类分组（与线上首页的 .home-group 结构一致）
+  function groupCardsByCategory(cards) {
+    const groups = new Map();
+    cards.forEach(card => {
+      const key = String(card.category || '未分类');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(card);
+    });
+    return groups;
+  }
+
+  // 风格四：紧凑横排卡（预览版，结构与 SSR 的 renderCompactCard 对齐）
+  function buildCompactPreviewCardHtml(card, settings) {
+    const initial = shared.escapeHTML(card.name.slice(0, 1).toUpperCase() || '站');
+    const nameHtml = shared.escapeHTML(card.name);
+    const urlHtml = shared.escapeHTML(card.url);
+    const hideCardDesc = settings.hideCardDesc || false;
+    const descTipHtml = hideCardDesc && card.desc
+      ? `<span class="site-desc-tip" role="tooltip">${shared.escapeHTML(card.desc)}</span>`
+      : '';
+    const descHtml = hideCardDesc ? '' : `<span class="s4-desc" title="${shared.escapeHTML(card.desc)}">${shared.escapeHTML(card.desc)}</span>`;
+    const logoHtml = card.logo
+      ? `<img src="${shared.escapeHTML(card.logo)}" alt="${nameHtml}" width="40" height="40" class="s4-logo" loading="lazy" decoding="async">`
+      : `<span class="s4-logo s4-logo-fallback">${initial}</span>`;
+    return `
+        <article class="site-card style-4 live-card${descTipHtml ? ' has-desc-tip' : ''}" data-id="${shared.escapeHTML(card.id)}">
+          <a class="s4-link" href="${urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} title="${nameHtml}">
+            <span class="s4-icon">${logoHtml}</span>
+            <span class="s4-body">
+              <span class="s4-name">${nameHtml}</span>
+              ${descHtml}
+            </span>
+          </a>
+          ${descTipHtml}
+        </article>`;
+  }
+
+  // 其余三种风格：沿用原来的卡片结构
+  function buildPreviewCardHtml(card, settings) {
+    if (settings.cardStyle === 'style4') return buildCompactPreviewCardHtml(card, settings);
+
     const isFrosted = Number(settings.backgroundTransparency) > 0 && Number(settings.backgroundTransparency) < 100;
     const hideCopyText = shared.shouldHideCopyTextForPreview(settings.previewDevice, settings.gridCols);
-
-    grid.innerHTML = cards.map(card => {
       const isNavigationTileStyle = settings.cardStyle === 'style3';
       const hideCardCategory = isNavigationTileStyle || settings.hideCardCategory;
       const hideCardDesc = isNavigationTileStyle || settings.hideCardDesc;
@@ -197,14 +257,6 @@
           </div>
           ${descTipHtml}
         </article>`;
-    }).join('');
-
-    grid.querySelectorAll('.site-title').forEach(title => {
-      shared.applyTextStyle(title, settings.cardTitleFont, settings.cardTitleSize, settings.cardTitleColor);
-    });
-    grid.querySelectorAll('.preview-desc').forEach(desc => {
-      shared.applyTextStyle(desc, settings.cardDescFont, settings.cardDescSize, settings.cardDescColor);
-    });
   }
 
  function updateHeroOrder(root, settings) {
@@ -275,6 +327,7 @@
     root.classList.toggle('category-below-search', settings.categoryPosition === 'below_search');
     root.classList.toggle('is-mobile-preview', isMobilePreview);
     root.classList.toggle('uses-card-style-3', settings.cardStyle === 'style3');
+    root.classList.toggle('uses-card-style-4', settings.cardStyle === 'style4');
     if (!isMobilePreview) root.classList.remove('mobile-menu-open');
     const fallbackGridCols = isMobilePreview ? 3 : 4;
     const maxGridCols = isMobilePreview ? 6 : 12;

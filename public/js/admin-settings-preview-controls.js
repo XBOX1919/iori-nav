@@ -122,35 +122,46 @@
     const preview1 = document.getElementById('cardStyle1PreviewContainer');
     const preview2 = document.getElementById('cardStyle2PreviewContainer');
     const preview3 = document.getElementById('cardStyle3PreviewContainer');
+    const preview4 = document.getElementById('cardStyle4PreviewContainer');
     if (preview1) preview1.style.maxWidth = width;
     if (preview2) preview2.style.maxWidth = width;
     if (preview3) preview3.style.maxWidth = width;
+    if (preview4) preview4.style.maxWidth = width;
     render.schedulePreviewRenderForDevice('desktop');
   }
 
 
  function syncCardContentHideOptions(device, style) {
     const isStyle3 = style === 'style3';
+    const isStyle4 = style === 'style4';
     if (device === 'mobile') {
-      document.getElementById('mobileStyle3FixedHideHint')?.classList.toggle('hidden', !isStyle3);
-      [
-        'mobileHideCategoryOption',
-        'mobileHideDescOption',
-        'mobileHideLinksOption',
-        'mobileCardDescStylePanel',
-      ].forEach((id) => {
+      const hint = document.getElementById('mobileStyle3FixedHideHint');
+      if (hint) {
+        hint.classList.toggle('hidden', !(isStyle3 || isStyle4));
+        hint.textContent = isStyle4
+          ? '风格四为紧凑横排卡，固定隐藏分类与链接行，描述只显示一行。'
+          : '风格三为独立图标与下方标题，固定隐藏分类、描述和链接行。';
+      }
+      ['mobileHideCategoryOption', 'mobileHideLinksOption'].forEach((id) => {
+        document.getElementById(id)?.classList.toggle('hidden', isStyle3 || isStyle4);
+      });
+      ['mobileHideDescOption', 'mobileCardDescStylePanel'].forEach((id) => {
         document.getElementById(id)?.classList.toggle('hidden', isStyle3);
       });
       return;
     }
 
-    document.getElementById('desktopStyle3FixedHideHint')?.classList.toggle('hidden', !isStyle3);
-    [
-      'hideCategoryOption',
-      'hideDescOption',
-      'hideLinksOption',
-      'desktopCardDescStylePanel',
-    ].forEach((id) => {
+    const hint = document.getElementById('desktopStyle3FixedHideHint');
+    if (hint) {
+      hint.classList.toggle('hidden', !(isStyle3 || isStyle4));
+      hint.textContent = isStyle4
+        ? '风格四为紧凑横排卡（左图标 + 标题 + 单行描述），固定隐藏分类与链接行。'
+        : '风格三为独立图标与下方标题，固定隐藏分类、描述和链接行。';
+    }
+    ['hideCategoryOption', 'hideLinksOption'].forEach((id) => {
+      document.getElementById(id)?.classList.toggle('hidden', isStyle3 || isStyle4);
+    });
+    ['hideDescOption', 'desktopCardDescStylePanel'].forEach((id) => {
       document.getElementById(id)?.classList.toggle('hidden', isStyle3);
     });
   }
@@ -160,11 +171,11 @@
     const isMobile = device === 'mobile';
     const prefix = isMobile ? 'mobile_' : '';
     const gridCols = (isMobile
-      ? { style1: '2', style2: '3', style3: '4' }
-      : { style1: '4', style2: '5', style3: '6' })[style];
+      ? { style1: '2', style2: '3', style3: '4', style4: '3' }
+      : { style1: '4', style2: '5', style3: '6', style4: '6' })[style];
     const transparency = style === 'style3' ? '100' : '65';
     const titleSize = isMobile ? '13' : '14';
-    const descSize = isMobile ? '11' : '14';
+    const descSize = style === 'style4' ? (isMobile ? '11' : '12') : (isMobile ? '11' : '14');
     const hideCategory = style !== 'style1';
     const hideDetails = style === 'style3' || (isMobile && style === 'style2');
     Object.assign(shared.getCurrentSettings(), {
@@ -220,16 +231,19 @@
     const btn1 = document.getElementById('btnStyle1');
     const btn2 = document.getElementById('btnStyle2');
     const btn3 = document.getElementById('btnStyle3');
+    const btn4 = document.getElementById('btnStyle4');
     const preview1 = document.getElementById('cardStyle1PreviewContainer');
     const preview2 = document.getElementById('cardStyle2PreviewContainer');
     const preview3 = document.getElementById('cardStyle3PreviewContainer');
+    const preview4 = document.getElementById('cardStyle4PreviewContainer');
 
     if (!btn1 || !btn2 || !btn3 || !preview1 || !preview2 || !preview3) return;
 
-    [btn1, btn2, btn3].forEach(btn => {
+    const styleButtons = [btn1, btn2, btn3, btn4].filter(Boolean);
+    styleButtons.forEach(btn => {
       btn.className = 'card-style-btn card-segment-option';
     });
-    [preview1, preview2, preview3].forEach(preview => preview.classList.add('hidden'));
+    [preview1, preview2, preview3, preview4].filter(Boolean).forEach(preview => preview.classList.add('hidden'));
 
     if (style === 'style2') {
       btn2.classList.add('active');
@@ -237,6 +251,9 @@
     } else if (style === 'style3') {
       btn3.classList.add('active');
       preview3.classList.remove('hidden');
+    } else if (style === 'style4') {
+      (btn4 || btn1).classList.add('active');
+      (preview4 || preview1).classList.remove('hidden');
     } else {
       btn1.classList.add('active');
       preview1.classList.remove('hidden');
@@ -263,9 +280,10 @@
     const btn1 = document.getElementById('mobileBtnStyle1');
     const btn2 = document.getElementById('mobileBtnStyle2');
     const btn3 = document.getElementById('mobileBtnStyle3');
+    const btn4 = document.getElementById('mobileBtnStyle4');
     if (!btn1 || !btn2 || !btn3) return;
 
-    [btn1, btn2, btn3].forEach(btn => {
+    [btn1, btn2, btn3, btn4].filter(Boolean).forEach(btn => {
       btn.className = 'card-style-btn card-segment-option';
     });
 
@@ -273,6 +291,8 @@
       btn2.classList.add('active');
     } else if (style === 'style3') {
       btn3.classList.add('active');
+    } else if (style === 'style4') {
+      (btn4 || btn1).classList.add('active');
     } else {
       btn1.classList.add('active');
     }
@@ -444,9 +464,11 @@
     document.getElementById('btnStyle1')?.addEventListener('click', () => selectCardStyle('style1'));
     document.getElementById('btnStyle2')?.addEventListener('click', () => selectCardStyle('style2'));
     document.getElementById('btnStyle3')?.addEventListener('click', () => selectCardStyle('style3'));
+    document.getElementById('btnStyle4')?.addEventListener('click', () => selectCardStyle('style4'));
     document.getElementById('mobileBtnStyle1')?.addEventListener('click', () => selectMobileCardStyle('style1'));
     document.getElementById('mobileBtnStyle2')?.addEventListener('click', () => selectMobileCardStyle('style2'));
     document.getElementById('mobileBtnStyle3')?.addEventListener('click', () => selectMobileCardStyle('style3'));
+    document.getElementById('mobileBtnStyle4')?.addEventListener('click', () => selectMobileCardStyle('style4'));
     document.querySelectorAll('.card-animation-option[data-animation-device="desktop"]').forEach(option => {
       option.addEventListener('click', () => {
         if (!refs.cardAnimationSelect) return;

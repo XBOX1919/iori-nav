@@ -17,6 +17,10 @@ export function renderSiteCards(sites, settings) {
     const isAboveFold = index < config.aboveFoldImageCount;
     const imgLoadingAttrs = isAboveFold ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
 
+    if (config.isCompactStyle) {
+      return renderCompactCard(card, config, imgLoadingAttrs);
+    }
+
     const descHtml = config.hideDesc ? '' : `<p class="${config.descClass}" title="${card.descHtml}">${card.descHtml}</p>`;
 
     // 描述被隐藏时（含风格三固定隐藏）改为悬停气泡，鼠标停在卡片上即可看到内容，
@@ -65,6 +69,35 @@ export function renderSiteCards(sites, settings) {
         ${descTipHtml}
       </div>`;
   }).join('');
+}
+
+/**
+ * 风格四：紧凑横排卡（左图标 + 标题 + 单行描述）。
+ * 结构比其它风格简单：没有分类块、没有网址/复制行，整张卡就是一个链接。
+ */
+function renderCompactCard(card, config, imgLoadingAttrs) {
+  const showDescTip = config.hideDesc && card.hasDesc;
+  const descTipHtml = showDescTip
+    ? `<span class="site-desc-tip" role="tooltip">${card.descHtml}</span>`
+    : '';
+  const descHtml = config.hideDesc
+    ? ''
+    : `<span class="s4-desc" title="${card.descHtml}">${card.descHtml}</span>`;
+  const logoHtml = card.logoUrlHtml
+    ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="s4-logo" ${imgLoadingAttrs}>`
+    : `<span class="s4-logo s4-logo-fallback">${card.cardInitialHtml}</span>`;
+
+  return `
+      <div class="site-card style-4 card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}">
+        <a class="s4-link" href="${card.urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} title="${card.nameHtml}">
+          <span class="s4-icon">${logoHtml}</span>
+          <span class="s4-body">
+            <span class="s4-name">${card.nameHtml}</span>
+            ${descHtml}
+          </span>
+        </a>
+        ${descTipHtml}
+      </div>`;
 }
 
 /**

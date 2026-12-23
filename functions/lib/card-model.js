@@ -18,9 +18,11 @@ export function buildCardTemplateConfig(settings = {}, device = 'desktop') {
   const isMobile = device === 'mobile';
   const cardStyle = getDeviceSetting(settings, device, 'layout_card_style', isMobile ? 'style2' : 'style1') || (isMobile ? 'style2' : 'style1');
   const isNavigationTileStyle = cardStyle === 'style3';
+  // 风格四：紧凑横排白玻璃卡（左图标 + 标题 + 单行描述），不展示分类块和网址行
+  const isCompactStyle = cardStyle === 'style4';
   const hideDesc = isNavigationTileStyle || getDeviceSetting(settings, device, 'layout_hide_desc', isMobile) === true;
-  const hideLinks = isNavigationTileStyle || getDeviceSetting(settings, device, 'layout_hide_links', isMobile) === true;
-  const hideCategory = isNavigationTileStyle || getDeviceSetting(settings, device, 'layout_hide_category', false) === true;
+  const hideLinks = isNavigationTileStyle || isCompactStyle || getDeviceSetting(settings, device, 'layout_hide_links', isMobile) === true;
+  const hideCategory = isNavigationTileStyle || isCompactStyle || getDeviceSetting(settings, device, 'layout_hide_category', false) === true;
   const backgroundTransparency = resolveBackgroundTransparency(settings, device);
   const enableFrostedGlass = Number(backgroundTransparency) > 0 && Number(backgroundTransparency) < 100;
   const cardAnimation = getDeviceSetting(settings, device, 'layout_card_animation', 'radial') || 'radial';
@@ -42,6 +44,7 @@ export function buildCardTemplateConfig(settings = {}, device = 'desktop') {
     enableFrostedGlass,
     backgroundTransparency,
     cardStyle,
+    isCompactStyle,
     cardAnimation,
     gridCols,
     hideCopyText,
@@ -57,7 +60,9 @@ export function buildCardTemplateConfig(settings = {}, device = 'desktop') {
       ? 'site-card group h-full flex flex-col overflow-hidden transition-all'
       : 'site-card group h-full flex flex-col bg-white border border-primary-100/60 shadow-sm overflow-hidden dark:bg-gray-800 dark:border-gray-700',
     frostedClass: enableFrostedGlass ? 'frosted-glass-effect' : '',
-    cardStyleClass: cardStyle === 'style2' ? 'style-2' : (isNavigationTileStyle ? 'style-3' : ''),
+    cardStyleClass: cardStyle === 'style2'
+      ? 'style-2'
+      : (isNavigationTileStyle ? 'style-3' : (isCompactStyle ? 'style-4' : '')),
     titleClass: 'site-title text-base font-medium text-gray-900 dark:text-gray-100 truncate transition-all duration-300 origin-left',
     descClass: 'mt-2 text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-2',
     categoryClass: 'site-category inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-secondary-100 text-primary-700 dark:bg-secondary-800 dark:text-primary-300',

@@ -1,9 +1,11 @@
 (function () {
   const Home = window.IoriHome = window.IoriHome || {};
 
+  // 首页是「按分类分组的白色区块」：外层 #sitesGrid 只做纵向排列，
+  // 每个分类一块 .home-group，块内 .sites-grid 才是卡片网格。
   Home.createCardController = function () {
+    const sectionsRoot = document.getElementById('sitesGrid');
     const initialCards = document.querySelectorAll('.site-card.card-anim-enter');
-    const sitesGrid = document.getElementById('sitesGrid');
     const defaultCardConfig = {
       hideDesc: false,
       hideLinks: false,
@@ -11,6 +13,7 @@
       hideCopyText: false,
       enableFrostedGlass: false,
       cardStyle: 'style1',
+      isCompactStyle: false,
       cardAnimation: 'radial',
       gridCols: '4',
       aboveFoldImageCount: 8,
@@ -49,6 +52,10 @@
       return cardConfigSets[device] || cardConfigSets.desktop || defaultCardConfig;
     }
 
+    function getGroupDefs() {
+      return Array.isArray(window.IORI_GROUPS) && window.IORI_GROUPS.length > 0 ? window.IORI_GROUPS : null;
+    }
+
     function getSitesForCatalog(catalogId) {
       const allSites = window.IORI_SITES || [];
       if (!catalogId) return allSites;
@@ -60,22 +67,80 @@
       });
     }
 
-    function applyCardGridColumns() {
-      if (!sitesGrid) return;
-      const device = getCardDevice();
-      const transparency = Number(cardConfig.backgroundTransparency ?? 0);
-      sitesGrid.style.setProperty('--card-background-opacity', String(1 - transparency / 100));
-      sitesGrid.style.setProperty('--card-background-filter', transparency > 0 && transparency < 100 ? 'blur(15px)' : 'none');
-      if (device !== 'mobile') return;
-      const cols = String(cardConfig.gridCols || '2');
-      const mobileGridClass = ['1', '2', '3', '4', '5', '6'].includes(cols) ? `grid-cols-${cols}` : 'grid-cols-2';
-      const mobileCardStyleClass = cardConfig.cardStyle === 'style3'
+    // 与 SSR 的分组规则一致：按主分类（categoryIds[0]）归组，组顺序跟分类表顺序。
+    function groupSites(sites) {
+      const defs = getGroupDefs();
+      if (!defs) return [{ id: 'all', name: '', sites }];
+
+      const buckets = new Map(defs.map(def => [String(def.id), []]));
+      const extras = new Map();
+      sites.forEach(site => {
+        const ids = Array.isArray(site.categoryIds) && site.categoryIds.length > 0
+          ? site.categoryIds.map(String)
+          : [];
+        const key = ids[0] || 'uncategorized';
+        if (buckets.has(key)) {
+          buckets.get(key).push(site);
+        } else {
+          if (!extras.has(key)) extras.set(key, []);
+          extras.get(key).push(site);
+        }
+      });
+
+      const groups = defs
+        .map(def => ({ id: String(def.id), name: def.name, sites: buckets.get(String(def.id)) || [] }))
+        .filter(group => group.sites.length > 0);
+
+      extras.forEach((list, key) => {
+        // 分类表里找不到的 id（脏数据）也补成块，名字优先用分类名数组
+        const name = (Array.isArray(list[0]?.categoryNames) && list[0].categoryNames[0]) || '未分类';
+        groups.push({ id: key, name: String(name), sites: list });
+      });
+      return groups;
+    }
+
+    function getGridCols() {
+      return String(cardConfig.gridCols || '4');
+    }
+
+    function buildGridClass() {
+      return `grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 ${getMobileCardStyleClass()} ${getDesktopCardStyleClass()} gap-3 sm:gap-4`;
+    }
+
+    function getMobileCardStyleClass() {
+      if (cardConfig.cardStyle === 'style4') return 'mobile-card-style4';
+      return cardConfig.cardStyle === 'style3'
         ? 'mobile-card-style3'
         : (cardConfig.cardStyle === 'style2' ? 'mobile-card-style2' : 'mobile-card-style1');
-      sitesGrid.classList.remove('grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5', 'grid-cols-6');
-      sitesGrid.classList.remove('mobile-card-style1', 'mobile-card-style2', 'mobile-card-style3');
-      sitesGrid.classList.add(mobileGridClass);
-      sitesGrid.classList.add(mobileCardStyleClass);
+    }
+
+    function getDesktopCardStyleClass() {
+      if (cardConfig.cardStyle === 'style4') return 'desktop-card-style4';
+      return cardConfig.cardStyle === 'style3'
+        ? 'desktop-card-style3'
+        : (cardConfig.cardStyle === 'style2' ? 'desktop-card-style2' : 'desktop-card-style1');
+    }
+
+    function getGroupGrids() {
+      return sectionsRoot ? Array.from(sectionsRoot.querySelectorAll('[data-group-grid]')) : [];
+    }
+
+    function applyCardGridColumns() {
+      if (!sectionsRoot) return;
+      const device = getCardDevice();
+      const transparency = Number(cardConfig.backgroundTransparency ?? 0);
+      sectionsRoot.style.setProperty('--card-background-opacity', String(1 - transparency / 100));
+      sectionsRoot.style.setProperty('--card-background-filter', transparency > 0 && transparency < 100 ? 'blur(15px)' : 'none');
+
+      const grids = getGroupGrids();
+      grids.forEach(grid => {
+        if (device !== 'mobile') return;
+        const cols = getGridCols();
+        const mobileGridClass = ['1', '2', '3', '4', '5', '6'].includes(cols) ? `grid-cols-${cols}` : 'grid-cols-2';
+        grid.classList.remove('grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5', 'grid-cols-6',
+          'mobile-card-style1', 'mobile-card-style2', 'mobile-card-style3', 'mobile-card-style4');
+        grid.classList.add(mobileGridClass, getMobileCardStyleClass());
+      });
     }
 
     function syncCardConfigForViewport(options = {}) {
@@ -85,7 +150,6 @@
 
       activeCardDevice = device;
       cardConfig = nextConfig;
-      applyCardGridColumns();
       renderSites(getSitesForCatalog(activeRenderedCatalogId));
       Home.reapplyLocalSearchFilter?.();
     }
@@ -102,10 +166,7 @@
       return cardAnimationTypes.includes(configured) ? configured : 'radial';
     }
 
-    // 读 gridTemplateColumns 会强制同步样式解析。此前每张卡要读 2 次
-    // （prepareCardAnimation 与 getCardAnimationDelay 各一次），而循环里每张卡都在改
-    // class/style，于是 N 张卡触发 2N 次强制样式重算（1000 张卡实测 2000 次）。
-    // 列数在一次批量渲染内不变，缓存后每批只读 1 次。
+    // 读 gridTemplateColumns 会强制同步样式解析，一次批量渲染只读 1 次并缓存。
     let cachedAnimationCols = 0;
 
     function invalidateAnimationColumnCount() {
@@ -120,7 +181,8 @@
     }
 
     function computeAnimationColumnCount() {
-      const templateColumns = sitesGrid ? window.getComputedStyle(sitesGrid).gridTemplateColumns : '';
+      const firstGrid = getGroupGrids()[0] || null;
+      const templateColumns = firstGrid ? window.getComputedStyle(firstGrid).gridTemplateColumns : '';
       if (templateColumns && templateColumns !== 'none') {
         const renderedCols = templateColumns.trim().split(/\s+/).filter(Boolean).length;
         if (renderedCols > 0) return renderedCols;
@@ -251,43 +313,62 @@
       card.addEventListener('animationend', handleAnimationEnd);
     }
 
-    function animateCardBatch(cards) {
-      const animationType = resolveCardAnimationName();
-      cards.forEach((card, index) => prepareCardAnimation(card, index, animationType));
+    function bindLogoFallback(card, site) {
+      const logoImg = card.querySelector('img[data-logo-img]');
+      if (!logoImg) return;
+      const swapToInitial = () => {
+        if (!logoImg.isConnected) return;
+        const fallback = document.createElement('div');
+        fallback.className = 'w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner';
+        fallback.innerHTML = site.cardInitialHtml;
+        logoImg.replaceWith(fallback);
+      };
+      logoImg.addEventListener('error', swapToInitial, { once: true });
+      // 命中边缘缓存的 404 可能先于监听器返回，这里补一次同步检查
+      if (logoImg.complete && logoImg.naturalWidth === 0) swapToInitial();
     }
 
-    function renderSites(sites) {
-      if (!sitesGrid) return;
+    function buildLogoHtml(site, imgLoadingAttrs) {
+      return site.logoUrlHtml
+        ? `<img src="${site.logoUrlHtml}" alt="${site.nameHtml}" width="40" height="40" class="${cardConfig.logoClass}" data-logo-img ${imgLoadingAttrs}>`
+        : `<div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner">${site.cardInitialHtml}</div>`;
+    }
 
-      // 网格列数可能随设备/布局切换而变化，每批渲染前失效一次
-      invalidateAnimationColumnCount();
-      applyCardGridColumns();
-      Home.clearSearchCardCache?.();
+    // 风格四：紧凑横排卡（左图标 + 标题 + 单行描述），和 SSR 输出同构
+    function buildCompactCardInner(site, imgLoadingAttrs) {
+      const showDescTip = cardConfig.hideDesc && site.hasDesc;
+      const descTipHtml = showDescTip
+        ? `<span class="site-desc-tip" role="tooltip">${site.descHtml}</span>`
+        : '';
+      const descHtml = cardConfig.hideDesc
+        ? ''
+        : `<span class="s4-desc" title="${site.descHtml}">${site.descHtml}</span>`;
+      const logoHtml = site.logoUrlHtml
+        ? `<img src="${site.logoUrlHtml}" alt="${site.nameHtml}" width="40" height="40" class="s4-logo" data-logo-img ${imgLoadingAttrs}>`
+        : `<span class="s4-logo s4-logo-fallback">${site.cardInitialHtml}</span>`;
 
-      sitesGrid.innerHTML = '';
+      return {
+        className: `site-card style-4 card-anim-enter${showDescTip ? ' has-desc-tip' : ''}`,
+        html: `
+        <a class="s4-link" href="${site.urlHtml || '#'}" ${site.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} title="${site.nameHtml}">
+          <span class="s4-icon">${logoHtml}</span>
+          <span class="s4-body">
+            <span class="s4-name">${site.nameHtml}</span>
+            ${descHtml}
+          </span>
+        </a>
+        ${descTipHtml}`,
+      };
+    }
 
-      if (sites.length === 0) {
-        sitesGrid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-10">本分类下暂无书签</div>';
-        return;
-      }
-
-      const animationType = resolveCardAnimationName();
-
-      sites.forEach((site, index) => {
-        const isAboveFold = index < (cardConfig.aboveFoldImageCount || 8);
-        const imgLoadingAttrs = isAboveFold ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
-        const logoHtml = site.logoUrlHtml
-          ? `<img src="${site.logoUrlHtml}" alt="${site.nameHtml}" width="40" height="40" class="${cardConfig.logoClass}" data-logo-img ${imgLoadingAttrs}>`
-          : `<div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner">${site.cardInitialHtml}</div>`;
-
-        const descHtml = cardConfig.hideDesc ? '' : `<p class="${cardConfig.descClass}" title="${site.descHtml}">${site.descHtml}</p>`;
-
-        // 隐藏描述时用悬停气泡补回内容（与 SSR 输出保持一致）
-        const descTipHtml = cardConfig.hideDesc && site.hasDesc
-          ? `<span class="site-desc-tip" role="tooltip">${site.descHtml}</span>`
-          : '';
-
-        const linksHtml = cardConfig.hideLinks ? '' : `
+    function buildDefaultCardInner(site, imgLoadingAttrs) {
+      const logoHtml = buildLogoHtml(site, imgLoadingAttrs);
+      const descHtml = cardConfig.hideDesc ? '' : `<p class="${cardConfig.descClass}" title="${site.descHtml}">${site.descHtml}</p>`;
+      // 隐藏描述时用悬停气泡补回内容（与 SSR 输出保持一致）
+      const descTipHtml = cardConfig.hideDesc && site.hasDesc
+        ? `<span class="site-desc-tip" role="tooltip">${site.descHtml}</span>`
+        : '';
+      const linksHtml = cardConfig.hideLinks ? '' : `
           <div class="${cardConfig.linkRowClass}">
             <span class="${cardConfig.urlTextClass}" title="${site.displayUrlHtml}">${site.displayUrlHtml}</span>
             <button class="${cardConfig.copyButtonBaseClass} ${site.hasValidUrl ? cardConfig.copyButtonEnabledClass : cardConfig.copyButtonDisabledClass}" data-url="${site.urlHtml}" ${site.hasValidUrl ? '' : 'disabled'}>
@@ -296,20 +377,14 @@
               <span class="copy-success hidden absolute -top-8 right-0 bg-accent-500 text-white text-xs px-2 py-1 rounded shadow-md">已复制!</span>
             </button>
           </div>`;
-
-        const categoryHtml = cardConfig.hideCategory ? '' : `
+      const categoryHtml = cardConfig.hideCategory ? '' : `
                 <span class="${cardConfig.categoryClass}">
                   ${site.catalogHtml}
                 </span>`;
 
-        const card = document.createElement('div');
-        card.className = `${cardConfig.baseCardClass} ${cardConfig.frostedClass} ${cardConfig.cardStyleClass} card-anim-enter${descTipHtml ? ' has-desc-tip' : ''}`;
-        prepareCardAnimation(card, index, animationType);
-        bindCardAnimationCleanup(card);
-
-        card.setAttribute('data-id', site.id);
-
-        card.innerHTML = `
+      return {
+        className: `${cardConfig.baseCardClass} ${cardConfig.frostedClass} ${cardConfig.cardStyleClass} card-anim-enter${descTipHtml ? ' has-desc-tip' : ''}`,
+        html: `
         <div class="site-card-content">
           <a href="${site.urlHtml || '#'}" ${site.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} class="block">
             <div class="flex items-start">
@@ -326,32 +401,90 @@
           </a>
           ${linksHtml}
         </div>
-        ${descTipHtml}
-        `;
+        ${descTipHtml}`,
+      };
+    }
 
-        sitesGrid.appendChild(card);
+    function createCardElement(site, index, animationType) {
+      const isAboveFold = index < (cardConfig.aboveFoldImageCount || 8);
+      const imgLoadingAttrs = isAboveFold ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+      const built = cardConfig.isCompactStyle || cardConfig.cardStyle === 'style4'
+        ? buildCompactCardInner(site, imgLoadingAttrs)
+        : buildDefaultCardInner(site, imgLoadingAttrs);
 
-        // 图标抓取失败时不用破图，直接换回「首字母方块」
-        const logoImg = card.querySelector('img[data-logo-img]');
-        if (logoImg) {
-          const swapToInitial = () => {
-            if (!logoImg.isConnected) return;
-            const fallback = document.createElement('div');
-            fallback.className =
-              'w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner';
-            fallback.innerHTML = site.cardInitialHtml;
-            logoImg.replaceWith(fallback);
-          };
-          logoImg.addEventListener('error', swapToInitial, { once: true });
-          // 命中边缘缓存的 404 可能先于监听器返回，这里补一次同步检查
-          if (logoImg.complete && logoImg.naturalWidth === 0) swapToInitial();
-        }
+      const card = document.createElement('div');
+      card.className = built.className;
+      card.setAttribute('data-id', site.id);
+      card.innerHTML = built.html;
+      prepareCardAnimation(card, index, animationType);
+      bindCardAnimationCleanup(card);
+      bindLogoFallback(card, site);
+      return card;
+    }
+
+    function buildSectionElement(group, animationType, indexOffset) {
+      const section = document.createElement('section');
+      section.className = 'home-group';
+      section.setAttribute('data-group-id', group.id);
+
+      const header = document.createElement('header');
+      header.className = 'home-group-head';
+      const title = document.createElement('h2');
+      title.className = 'home-group-title';
+      const mark = document.createElement('span');
+      mark.className = 'home-group-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      title.appendChild(mark);
+      // 分类名走 textContent，避免书签名/分类名里的 < > 被当成 HTML
+      title.appendChild(document.createTextNode(group.name || '未分类'));
+      const count = document.createElement('span');
+      count.className = 'home-group-count';
+      count.textContent = String(group.sites.length);
+      header.appendChild(title);
+      header.appendChild(count);
+
+      const grid = document.createElement('div');
+      grid.className = `sites-grid ${buildGridClass()}`;
+      grid.setAttribute('data-group-grid', group.id);
+
+      group.sites.forEach((site, index) => {
+        grid.appendChild(createCardElement(site, indexOffset + index, animationType));
       });
+
+      section.appendChild(header);
+      section.appendChild(grid);
+      return section;
+    }
+
+    function renderSites(sites) {
+      if (!sectionsRoot) return;
+
+      invalidateAnimationColumnCount();
+      Home.clearSearchCardCache?.();
+      sectionsRoot.innerHTML = '';
+
+      if (sites.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'home-group text-center text-gray-500 py-10';
+        empty.textContent = '本分类下暂无书签';
+        sectionsRoot.appendChild(empty);
+        return;
+      }
+
+      const animationType = resolveCardAnimationName();
+      let indexOffset = 0;
+      groupSites(sites).forEach(group => {
+        sectionsRoot.appendChild(buildSectionElement(group, animationType, indexOffset));
+        indexOffset += group.sites.length;
+      });
+
+      applyCardGridColumns();
     }
 
     function init() {
       applyCardGridColumns();
       animateCardBatch(initialCards);
+
       initialCards.forEach((card) => {
         bindCardAnimationCleanup(card);
       });
@@ -366,6 +499,11 @@
       if (getCardDevice() === 'mobile') {
         syncCardConfigForViewport({ force: true });
       }
+    }
+
+    function animateCardBatch(cards) {
+      const animationType = resolveCardAnimationName();
+      cards.forEach((card, index) => prepareCardAnimation(card, index, animationType));
     }
 
     return {
