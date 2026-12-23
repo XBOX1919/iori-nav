@@ -912,3 +912,8 @@ html.dark .s4-desc { color: rgba(229, 231, 235, 0.6); }
   width: var(--card-icon-size);
   height: var(--card-icon-size);
 }
+
+/* 手机预览同样收窄 */
+@media (max-width: 767px) {
+  .home-live-preview .mobile-card-style4 .preview-group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}

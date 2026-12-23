@@ -2463,3 +2463,15 @@ html.dark { --card-background-rgb: 31, 41, 55; }
   border: 1px solid rgba(219, 234, 254, calc(var(--card-background-opacity, 1) * 0.6)) !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, calc(var(--card-background-opacity, 1) * 0.06)) !important;
 }
+
+/* 手机端紧凑卡：列数收窄到 2 列、图标缩小、描述让位给标题，避免标题被挤成一两个字 */
+@media (max-width: 767px) {
+  .sites-grid.mobile-card-style4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px;
+  }
+  .mobile-card-style4 .site-card.style-4 .s4-link { padding: 7px 8px; gap: 8px; }
+  .mobile-card-style4 .site-card.style-4 .s4-icon { width: 32px; height: 32px; border-radius: 8px; }
+  .mobile-card-style4 .site-card.style-4 .s4-name { font-size: 13px; }
+  .mobile-card-style4 .site-card.style-4 .s4-desc { display: none; }
+}
