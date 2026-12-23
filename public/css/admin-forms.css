@@ -408,6 +408,7 @@
 /* ===== 分类图标选择器（离线图标库，全部内置 SVG） ===== */
 .icon-picker {
   display: grid;
+  width: 100%;
   grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
   gap: 6px;
   max-height: 186px;
