@@ -114,7 +114,11 @@
 
 .cat-row.is-selected { background: #eef4fb; border-color: #cfe0f2; }
 
-.cat-node[data-depth="0"] > .cat-row { background: #fbfcfd; border-color: #eef1f5; }
+.cat-node[data-depth="0"] > .cat-row {
+  background: #fbfcfd;
+  border-color: #eef1f5;
+  box-shadow: inset 3px 0 0 rgba(60, 151, 109, 0.42);
+}
 .cat-node[data-depth="0"] > .cat-row:hover { background: #f4f7fa; }
 
 .cat-caret {
@@ -244,9 +248,9 @@ body.cat-dragging .cat-handle { cursor: grabbing; }
 .cat-actions svg { width: 15px; height: 15px; }
 
 .cat-children {
-  padding-left: 22px;
-  margin-left: 18px;
-  border-left: 1px dashed #e2e6ec;
+  padding-left: 30px;
+  margin-left: 20px;
+  border-left: 2px solid #e2e6ec;
 }
 
 /* ===== 拖拽反馈 ===== */

@@ -163,7 +163,7 @@ html.dark body.custom-wallpaper::before {
 
 /* 2. 侧边栏深色玻璃化 */
 html.dark body.custom-wallpaper .sidebar {
-    background-color: rgba(17, 24, 39, 0.85) !important;
+    background-color: rgba(17, 24, 39, 0.9) !important;
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -1945,9 +1945,9 @@ body .search-dropdown + .home-search-field {
 
 #sidebar-toggle { display: none; }
 @media (min-width: 1024px) {
-  /* 侧栏宽度已改成 72px（图标栏）：主内容通过 .rail-offset 让出这段宽度 */
-  .rail-offset { margin-left: 72px; }
-  #sidebar-toggle:checked ~ .sidebar { margin-left: -72px; }
+  /* 侧栏是「图标 + 文字」的 236px 分类栏：主内容通过 .rail-offset 让出这段宽度 */
+  .rail-offset { margin-left: 236px; }
+  #sidebar-toggle:checked ~ .sidebar { margin-left: -236px; }
   #sidebar-toggle:checked ~ .main-content { margin-left: 0; }
   /* 收起后侧栏整个滑出屏幕，原来唯一的展开按钮跟着走了 —— 这里补一个浮动的展开按钮 */
   #sidebar-toggle:checked ~ .rail-reopen { display: flex; }
@@ -1978,84 +1978,201 @@ body .search-dropdown + .home-search-field {
 .rail-reopen svg { width: 18px; height: 18px; }
 html.dark .rail-reopen { background: rgba(31, 41, 55, 0.9); border-color: rgba(255, 255, 255, 0.1); color: #9aa3af; }
 
-/* ===== 左侧图标栏（72px） ===== */
+/* ===== 左侧分类栏（236px，图标 + 文字） ===== */
+.rail-sidebar {
+  width: 236px;
+}
+
+/* 手机/平板抽屉：比桌面略宽一点，方便点文字 */
+@media (max-width: 1023px) {
+  .rail-sidebar { width: 246px; }
+}
+
 .rail-inner {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 100%;
-  padding: 12px 8px;
+  padding: 12px 10px 14px;
 }
-.rail-top,
+
+.rail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 6px 10px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.rail-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #98a0ac;
+}
+
 .rail-nav,
 .rail-bottom {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  gap: 2px;
   width: 100%;
 }
-.rail-nav { flex: 1; }
-.rail-bottom { margin-top: auto; padding-top: 10px; border-top: 1px solid rgba(15, 23, 42, 0.06); }
 
-.rail-item,
+.rail-nav { flex: 1; }
+
+.rail-bottom {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.rail-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 38px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #4b5563;
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.rail-item:hover { background: rgba(15, 23, 42, 0.06); color: #1f2937; }
+
+.rail-icon-box {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.05);
+  color: #5a616e;
+}
+
+.rail-icon { width: 17px; height: 17px; }
+
+.rail-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-count {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #8a909c;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* 一级分类：加粗、绿色图标底色 —— 与二级有明显区分 */
+.rail-item-root { font-weight: 600; color: #333842; }
+.rail-item-root .rail-icon-box { background: rgba(60, 151, 109, 0.13); color: #2e7755; }
+.rail-item-root + .rail-children { margin-top: 1px; }
+
+.rail-item.active {
+  background: rgba(60, 151, 109, 0.14);
+  color: #265c44;
+}
+
+.rail-item.active .rail-icon-box { background: #3c976d; color: #fff; }
+.rail-item.active .rail-count { background: rgba(60, 151, 109, 0.18); color: #265c44; }
+
+/* 选中的是子分类时，父项也带一点绿色，避免「当前在哪」看不出来 */
+.rail-item.has-active-child { color: #2e7755; }
+.rail-item.has-active-child .rail-icon-box { background: rgba(60, 151, 109, 0.2); }
+
 .rail-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
   flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   background: transparent;
-  color: #5a616e;
+  color: #6b7280;
   cursor: pointer;
   transition: background-color 0.18s ease, color 0.18s ease;
 }
-.rail-item:hover,
-.rail-btn:hover { background: rgba(15, 23, 42, 0.06); color: #333842; }
-.rail-item.active { background: rgba(60, 151, 109, 0.14); color: #2e7755; }
-.rail-icon { width: 20px; height: 20px; }
-html.dark .rail-item,
-html.dark .rail-btn { color: #9aa3af; }
-html.dark .rail-item:hover,
-html.dark .rail-btn:hover { background: rgba(255, 255, 255, 0.08); color: #e5e7eb; }
-html.dark .rail-item.active { background: rgba(60, 151, 109, 0.24); color: #7fd1a9; }
 
-/* 子分类：缩进 + 竖向连接线 + 更小的图标，父子关系一眼可辨 */
+.rail-btn:hover { background: rgba(15, 23, 42, 0.06); color: #1f2937; }
+.rail-btn .rail-icon { width: 18px; height: 18px; }
+
+/* 二级分类：整块缩进 + 竖向连接线 + 更小的图标和字号 */
 .rail-children {
-  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 2px 0;
+  gap: 1px;
+  margin: 2px 0 6px 17px;
+  padding-left: 12px;
+  border-left: 1px dashed rgba(15, 23, 42, 0.16);
 }
-.rail-children::before {
-  content: '';
-  position: absolute;
-  left: 18px;
-  top: 4px;
-  bottom: 4px;
-  width: 1.5px;
-  border-radius: 2px;
-  background: rgba(15, 23, 42, 0.12);
-}
-html.dark .rail-children::before { background: rgba(255, 255, 255, 0.12); }
+
+.rail-children .rail-children { margin-left: 10px; padding-left: 10px; }
+
 .rail-item-child {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  margin-left: 10px;
-  z-index: 1;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #6b7280;
 }
-.rail-item-child .rail-icon { width: 17px; height: 17px; }
-/* 选中的是子分类时，父项也带一点绿色底，避免「当前在哪」看不出来 */
-.rail-item.has-active-child { background: rgba(60, 151, 109, 0.07); color: #2e7755; }
-html.dark .rail-item.has-active-child { background: rgba(60, 151, 109, 0.14); color: #7fd1a9; }
+
+.rail-item-child .rail-icon-box {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.rail-item-child .rail-icon { width: 15px; height: 15px; }
+
+.rail-item-child.active {
+  background: rgba(60, 151, 109, 0.15);
+  color: #265c44;
+  font-weight: 600;
+}
+
+.rail-item-child.active .rail-icon-box { background: #3c976d; color: #fff; }
+
+html.dark .rail-title { color: #6b7280; }
+html.dark .rail-top,
+html.dark .rail-bottom { border-color: rgba(255, 255, 255, 0.08); }
+html.dark .rail-item { color: #c3cad4; }
+html.dark .rail-item:hover { background: rgba(255, 255, 255, 0.08); color: #f3f4f6; }
+html.dark .rail-icon-box { background: rgba(255, 255, 255, 0.08); color: #c3cad4; }
+html.dark .rail-item-root { color: #e5e7eb; }
+html.dark .rail-item-root .rail-icon-box { background: rgba(60, 151, 109, 0.22); color: #7fd1a9; }
+html.dark .rail-count { background: rgba(255, 255, 255, 0.08); color: #9aa3af; }
+html.dark .rail-item.active { background: rgba(60, 151, 109, 0.26); color: #a4e2c3; }
+html.dark .rail-item.active .rail-icon-box { background: #3c976d; color: #fff; }
+html.dark .rail-item.has-active-child { color: #7fd1a9; }
+html.dark .rail-children { border-left-color: rgba(255, 255, 255, 0.12); }
+html.dark .rail-item-child { color: #9aa3af; }
+html.dark .rail-item-child.active { background: rgba(60, 151, 109, 0.24); color: #a4e2c3; }
+html.dark .rail-btn { color: #9aa3af; }
+html.dark .rail-btn:hover { background: rgba(255, 255, 255, 0.08); color: #e5e7eb; }
 
 /* ===== 首页分组区块：每个分类一块白卡 ===== */
 .home-sections { display: flex; flex-direction: column; gap: 14px; }
@@ -2264,7 +2381,8 @@ html.dark .s4-desc { color: rgba(229, 231, 235, 0.6); }
 
 /* Light Mode + Wallpaper Sidebar Optimization */
 html:not(.dark) body.custom-wallpaper .sidebar {
-    background-color: rgba(255, 255, 255, 0.4) !important;
+    /* 侧栏现在带文字，透出壁纸会让文字发灰，这里把白玻璃调厚一些 */
+    background-color: rgba(255, 255, 255, 0.84) !important;
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-right: 1px solid rgba(255, 255, 255, 0.2) !important;

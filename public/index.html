@@ -17,7 +17,7 @@
   <meta name="twitter:description" content="{{SITE_DESCRIPTION}}">
   <meta name="twitter:image" content="{{OG_IMAGE_URL}}">
   <link rel="icon" href="/favicon.svg?v=148aafdf" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/style.css?v=f70d7285">
+  <link rel="stylesheet" href="/css/style.css?v=010d7334">
   <script>
     // Init Theme ASAP to prevent FOUC
     if (localStorage.getItem('theme') === 'dark') {
@@ -52,31 +52,35 @@
   
   <div id="mobileOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 mobile-overlay lg:hidden"></div>
   
-  <!-- 侧边栏：72px 图标栏（图标 + 悬停名称提示） -->
-  <aside id="sidebar" class="sidebar rail-sidebar fixed left-0 top-0 h-full w-[72px] bg-white/90 backdrop-blur-md shadow-[2px_0_18px_rgba(15,23,42,0.04)] border-r border-primary-100/50 dark:bg-gray-900/90 dark:border-gray-800 z-50 z-50 overflow-y-auto mobile-sidebar lg:transform-none transition-all duration-300 {{SIDEBAR_CLASS}}">
+  <!-- 侧边栏：图标 + 文字分类列表（一级加粗、二级缩进带连接线） -->
+  <aside id="sidebar" class="sidebar rail-sidebar fixed left-0 top-0 h-full bg-white/90 backdrop-blur-md shadow-[2px_0_18px_rgba(15,23,42,0.04)] border-r border-primary-100/50 dark:bg-gray-900/90 dark:border-gray-800 z-50 z-50 overflow-y-auto mobile-sidebar lg:transform-none transition-all duration-300 {{SIDEBAR_CLASS}}">
     <div class="rail-inner">
       <div class="rail-top">
+        <span class="rail-title">分类</span>
         <button id="closeSidebar" class="rail-btn lg:hidden" title="关闭" aria-label="关闭侧栏">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="rail-icon"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
-        <label for="sidebar-toggle" class="rail-btn hidden lg:flex cursor-pointer" title="收起侧栏">
+        <label for="sidebar-toggle" class="rail-btn hidden lg:flex cursor-pointer" title="收起侧栏" aria-label="收起侧栏">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="rail-icon"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </label>
       </div>
 
       <nav class="rail-nav" aria-label="分类导航">
-        <a href="?catalog=all" title="全部" aria-label="全部" class="rail-item{{ALL_ACTIVE_CLASS}}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="rail-icon" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+        <a href="?catalog=all" title="全部" aria-label="全部" class="rail-item rail-item-root{{ALL_ACTIVE_CLASS}}">
+          <span class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="rail-icon" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span>
+          <span class="rail-label">全部</span>
         </a>
         {{CATALOG_LINKS}}
       </nav>
 
       <div class="rail-bottom">
         <button id="addSiteBtnSidebar" class="rail-item {{SUBMISSION_CLASS}}" title="添加新书签" aria-label="添加新书签">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="rail-icon"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="rail-icon"><path d="M12 5v14M5 12h14"/></svg></span>
+          <span class="rail-label">添加书签</span>
         </button>
         <a href="/admin" target="_blank" class="rail-item" title="后台管理" aria-label="后台管理">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="rail-icon"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11.5 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 19.4 11a2 2 0 1 1 0 4z"/></svg>
+          <span class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="rail-icon"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11.5 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 19.4 11a2 2 0 1 1 0 4z"/></svg></span>
+          <span class="rail-label">后台管理</span>
         </a>
       </div>
     </div>

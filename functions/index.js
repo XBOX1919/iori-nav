@@ -351,10 +351,26 @@ export async function onRequest(context) {
       <a href="?catalog=all" class="nav-btn ${allLinkClass} ${allLinkActiveMarker}">全部</a>
     </div>`;
   const horizontalCatalogMarkup = horizontalAllLink + renderHorizontalMenu(rootCategories, currentCatalogName);
-  // 左侧栏改成 72px 图标栏：只出图标，名称放 title/hover 提示，把横向空间让给卡片。
-  // 子分类不再是平级一堆：父项下面挂 .rail-children（带竖向连接线的缩进子项），
-  // 选中子分类时父项也会亮起来（.has-active-child），这样父子关系一眼能看出来。
+  // 左侧栏：图标 + 文字。一级分类加粗、二级分类缩进并画竖向连接线，
+  // 右侧给出该分类（含子分类）的书签数量，父子关系一眼能分清。
   const railIconClass = 'rail-icon';
+  // 每个分类挂着的书签 id（多分类书签会同时计入多个分类）
+  const siteIdsByCategory = new Map();
+  allSites.forEach(site => {
+    const rawIds = Array.isArray(site.categoryIds) && site.categoryIds.length > 0
+      ? site.categoryIds
+      : [site.catelog_id];
+    const ids = [...new Set(rawIds.map(Number).filter(id => Number.isInteger(id) && id > 0))];
+    ids.forEach(id => {
+      if (!siteIdsByCategory.has(id)) siteIdsByCategory.set(id, new Set());
+      siteIdsByCategory.get(id).add(Number(site.id));
+    });
+  });
+  const collectCategorySiteIds = (cat, acc = new Set()) => {
+    (siteIdsByCategory.get(Number(cat.id)) || []).forEach(id => acc.add(id));
+    (cat.children || []).forEach(child => collectCategorySiteIds(child, acc));
+    return acc;
+  };
   const railItemMarkup = (cat, level = 0) => {
     const isActive = catalogExists && String(cat.id) === String(requestedCatalogId);
     const hasActiveChild = Boolean(cat.children?.some(child => catalogExists && String(child.id) === String(requestedCatalogId)));
@@ -367,11 +383,14 @@ export async function onRequest(context) {
       isActive ? 'active' : '',
       hasActiveChild ? 'has-active-child' : '',
     ].filter(Boolean).join(' ');
+    const siteCount = collectCategorySiteIds(cat).size;
     return `
       <a href="?catalog=${encodeURIComponent(String(cat.id))}" data-id="${cat.id}" title="${escapeHTML(cat.catelog)}"
         class="${classNames}"
-        aria-label="${escapeHTML(cat.catelog)}">
-        ${renderIconSvg(pickCategoryIcon(cat.catelog, cat.icon), railIconClass)}
+        aria-label="${escapeHTML(cat.catelog)}"${isActive ? ' aria-current="page"' : ''}>
+        <span class="rail-icon-box">${renderIconSvg(pickCategoryIcon(cat.catelog, cat.icon), railIconClass)}</span>
+        <span class="rail-label">${escapeHTML(cat.catelog)}</span>
+        ${siteCount > 0 ? `<span class="rail-count">${siteCount}</span>` : ''}
       </a>${childMarkup}`;
   };
   const catalogLinkMarkup = rootCategories.map(cat => railItemMarkup(cat)).join('');
