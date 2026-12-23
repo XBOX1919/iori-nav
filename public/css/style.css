@@ -2004,7 +2004,7 @@ html.dark .rail-item.active { background: rgba(60, 151, 109, 0.24); color: #7fd1
   padding: 14px 16px 16px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.84);
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
   backdrop-filter: blur(18px) saturate(1.08);
   -webkit-backdrop-filter: blur(18px) saturate(1.08);
@@ -2054,8 +2054,8 @@ html.dark .home-group-count { background: rgba(255, 255, 255, 0.08); color: #9aa
   overflow: visible;
   border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.62);
-  box-shadow: inset 0 0 18px rgba(116, 116, 116, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 0 18px rgba(116, 116, 116, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
