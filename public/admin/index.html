@@ -7,7 +7,8 @@
   <title>书签管理页面</title>
   <link rel="icon" href="/favicon.svg?v=148aafdf" type="image/svg+xml">
   <link rel="stylesheet" href="/css/admin-layout.css?v=42e6c65a" />
-  <link rel="stylesheet" href="/css/admin-forms.css?v=f6b80353" />
+  <link rel="stylesheet" href="/css/admin-forms.css?v=28087280" />
+  <link rel="stylesheet" href="/css/admin-category-tree.css?v=1dffe7fe" />
   <link rel="stylesheet" href="/css/admin-card-options.css?v=5cf7b69d" />
   <link rel="stylesheet" href="/css/admin-preview-shell.css?v=d888668e" />
   <link rel="stylesheet" href="/css/admin-preview-controls.css?v=5e3a81c7" />
@@ -263,12 +264,31 @@
 
     <!-- 分类删除确认模态框 -->
     <div id="deleteCategoryConfirmModal" class="modal" style="display: none">
-      <div class="modal-content" style="max-width: 400px;">
+      <div class="modal-content" style="max-width: 460px;">
         <span class="modal-close" id="closeDeleteCategoryConfirmModal">×</span>
         <h2>确认删除分类</h2>
         <div class="p-4">
-          <p class="text-gray-700 font-medium text-base mb-2">确定要删除该分类吗？</p>
-          <p class="text-gray-500 text-sm">此操作无法撤销，请谨慎操作。</p>
+          <p class="text-gray-700 font-medium text-base mb-2">
+            确定要删除分类「<span id="deleteCategoryName"></span>」吗？
+          </p>
+          <div id="deleteCategoryChildrenOptions" class="delete-children-options" hidden>
+            <p class="text-gray-700 text-sm mb-1">
+              该分类下还有 <strong id="deleteCategoryChildCount">0</strong> 个子分类，请选择处理方式：
+            </p>
+            <label>
+              <input type="radio" name="deleteChildrenMode" value="block" checked>
+              <span><strong>暂不删除</strong>：发现有子分类就中止，先去手动处理（默认，最安全）</span>
+            </label>
+            <label>
+              <input type="radio" name="deleteChildrenMode" value="promote">
+              <span><strong>子分类升为一级</strong>：把直接子分类提到顶级分类末尾，书签全部保留</span>
+            </label>
+            <label>
+              <input type="radio" name="deleteChildrenMode" value="cascade">
+              <span><strong>连同子分类一起删除</strong>：整棵子树一起清掉；子树里还有书签时会拒绝执行</span>
+            </label>
+          </div>
+          <p class="text-gray-500 text-sm mt-2">此操作无法撤销，请谨慎操作。</p>
         </div>
         <div class="flex justify-end gap-3 mt-4">
           <button id="cancelDeleteCategoryBtn"
@@ -1631,44 +1651,30 @@
       </div>
 
       <div id="categories" class="tab-content">
-        <div class="grid-wrapper">
-          <div class="category-toolbar mb-4 flex justify-between items-center">
-            <div class="flex items-center gap-2">
-              <button id="categoryBackBtn"
-                class="hidden text-sm text-gray-600 hover:text-primary-600 flex items-center bg-white border border-gray-300 px-3 py-1 rounded shadow-sm transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24"
-                  stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                返回上级
+        <div class="cat-tree-shell">
+          <div class="cat-tree-toolbar">
+            <div class="cat-tree-tools">
+              <button type="button" id="categoryAddRootBtn" class="cat-btn cat-btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                新增一级分类
               </button>
-              <span id="categoryBreadcrumb" class="text-gray-700 font-medium ml-2"></span>
-              <p class="category-hint text-gray-500 text-sm ml-2 hidden sm:block">
-                拖动卡片可调整排序
-              </p>
+              <button type="button" id="categoryExpandAllBtn" class="cat-btn">全部展开</button>
+              <button type="button" id="categoryCollapseAllBtn" class="cat-btn">全部折叠</button>
+              <label class="cat-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>
+                <input type="search" id="categorySearchInput" placeholder="搜索分类名称" autocomplete="off">
+              </label>
             </div>
+            <span id="categoryTreeSummary" class="cat-tree-summary"></span>
           </div>
-          <div id="categoryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+
+          <div id="categoryTree" class="cat-tree" role="tree" aria-label="分类树">
             <!-- data render by js -->
           </div>
-          <div class="pagination mt-6 flex justify-center items-center gap-4">
-            <button id="categoryPrevPage" disabled
-              class="px-4 py-2 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">上一页</button>
-            <span class="text-gray-600">
-              <span id="categoryCurrentPage" class="font-medium">1</span> / <span id="categoryTotalPages">1</span>
-            </span>
-            <button id="categoryNextPage" disabled
-              class="px-4 py-2 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">下一页</button>
 
-            <select id="categoryPageSizeSelect"
-              class="ml-2 px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 bg-white">
-              <option value="20">20条/页</option>
-              <option value="50">50条/页</option>
-              <option value="100">100条/页</option>
-              <option value="10000" selected>全部</option>
-            </select>
-          </div>
+          <p class="cat-tree-hint">
+            拖动行首的 ⠿ 手柄：上下移到行的上下边缘可调整同级顺序，移到行的中间可放入该分类内部；一级分类拖动时会带着它所有子分类一起移动。
+          </p>
         </div>
       </div>
 
@@ -1858,8 +1864,8 @@
   <script src="/js/admin-tabs.js?v=4afc6ef0"></script>
   <script src="/js/admin-bookmark-privacy.js?v=306f5fdb"></script>
   <script src="/js/admin.js?v=39f7ce60"></script>
-  <script src="/js/category-icons.js?v=dd850b9c"></script>
-  <script src="/js/admin-categories.js?v=2501250c"></script>
+  <script src="/js/category-icons.js?v=54585aac"></script>
+  <script src="/js/admin-categories.js?v=6e18dec6"></script>
   <script src="/js/admin-bookmarks.js?v=514d7af6"></script>
   <script src="/js/admin-batch.js?v=db576dfe"></script>
   <script src="/js/admin-health.js?v=d80593e0"></script>

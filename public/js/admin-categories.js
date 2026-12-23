@@ -1,669 +1,867 @@
 /**
  * admin-categories.js
- * 分类管理功能：列表展示、增删改查、排序
+ * 分类管理：树形展示 + 拖拽调整层级/顺序 + 图标选择器。
+ *
+ * 数据契约（与 admin-shared.js 一致）：
+ * - window.categoriesData：扁平分类数组（含 site_count / icon / parent_id / sort_order）
+ * - window.categoriesTree：buildCategoryTree 生成的树
+ * - window.fetchCategories()：分类变更后重新拉取并重画（书签、批量、待审核模块也会调用）
  */
+(function () {
+  'use strict';
 
-// DOM Elements
-const categoryGrid = document.getElementById('categoryGrid');
-const categoryPrevPageBtn = document.getElementById('categoryPrevPage');
-const categoryNextPageBtn = document.getElementById('categoryNextPage');
-const categoryCurrentPageSpan = document.getElementById('categoryCurrentPage');
-const categoryTotalPagesSpan = document.getElementById('categoryTotalPages');
-const categoryPageSizeSelect = document.getElementById('categoryPageSizeSelect');
-const addCategoryBtn = document.getElementById('addCategoryBtn');
+  const COLLAPSED_KEY = 'iori_admin_cat_collapsed';
 
-// State
-let categoryCurrentPage = 1;
-let categoryPageSize = 10000; // Default show all for tree view structure
-let categoryTotalItems = 0;
-let currentViewParentId = null;
+  const treeEl = document.getElementById('categoryTree');
+  const summaryEl = document.getElementById('categoryTreeSummary');
+  const searchInput = document.getElementById('categorySearchInput');
+  const addRootBtn = document.getElementById('categoryAddRootBtn');
+  const addCategoryBtn = document.getElementById('addCategoryBtn');
+  const expandAllBtn = document.getElementById('categoryExpandAllBtn');
+  const collapseAllBtn = document.getElementById('categoryCollapseAllBtn');
+  const deleteChildrenOptions = document.getElementById('deleteCategoryChildrenOptions');
+  const deleteChildCountEl = document.getElementById('deleteCategoryChildCount');
 
-// Initialize
-document.addEventListener('DOMContentLoaded', () => {
-    initCategoryEvents();
-    // 初始加载由 tab 切换或 admin.js 触发
-});
+  let categoryCurrentPage = 1;
+  const categoryPageSize = 10000;
 
-function initCategoryEvents() {
-    // Page Size
-    if (categoryPageSizeSelect) {
-        categoryPageSizeSelect.value = categoryPageSize;
-        categoryPageSizeSelect.addEventListener('change', () => {
-            categoryPageSize = parseInt(categoryPageSizeSelect.value);
-            categoryCurrentPage = 1;
-            fetchCategories(categoryCurrentPage);
-        });
+  const state = {
+    collapsed: loadCollapsed(),
+    query: '',
+    drag: null,
+  };
+
+  const SVG = {
+    caret: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>',
+  };
+
+  function escapeHtml(value) {
+    return window.escapeHTML ? window.escapeHTML(value) : String(value ?? '');
+  }
+
+  function loadCollapsed() {
+    try {
+      const raw = window.localStorage.getItem(COLLAPSED_KEY);
+      return new Set((JSON.parse(raw || '[]') || []).map(Number));
+    } catch (e) {
+      return new Set();
     }
+  }
 
-    // Pagination
-    if (categoryPrevPageBtn) {
-        categoryPrevPageBtn.addEventListener('click', () => {
-            if (categoryCurrentPage > 1) {
-                categoryCurrentPage--;
-                fetchCategories(categoryCurrentPage);
-            }
-        });
-    }
+  function saveCollapsed() {
+    try {
+      window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...state.collapsed]));
+    } catch (e) { /* 隐私模式下忽略 */ }
+  }
 
-    if (categoryNextPageBtn) {
-        categoryNextPageBtn.addEventListener('click', () => {
-            if (categoryCurrentPage < Math.ceil(categoryTotalItems / categoryPageSize)) {
-                categoryCurrentPage++;
-                fetchCategories(categoryCurrentPage);
-            }
-        });
-    }
+  function getCategoryMap() {
+    const map = new Map();
+    (window.categoriesData || []).forEach(cat => map.set(Number(cat.id), cat));
+    return map;
+  }
 
-    // Add Category Button
-    if (addCategoryBtn) {
-        addCategoryBtn.addEventListener('click', () => {
-            // Populate dropdown with current tree
-            // Ensure createCascadingDropdown is available (from admin.js)
-            if (typeof window.createCascadingDropdown === 'function') {
-                window.createCascadingDropdown('newCategoryParentWrapper', 'newCategoryParent', window.categoriesTree, '0');
-            }
-            const modal = document.getElementById('addCategoryModal');
-            if (modal) {
-                // 每次打开都重置成「自动」，避免上一次选的图标残留
-                renderCategoryIconPicker('newCategoryIconPicker', 'newCategoryIcon', '');
-                modal.style.display = 'block';
-                document.body.classList.add('modal-open');
-            }
-        });
-    }
-}
-
-// Global function to be called by Tab switching in admin.js
-window.fetchCategories = function(page = categoryCurrentPage) {
-    if (!categoryGrid) return;
-    
-    categoryGrid.innerHTML = '<div class="col-span-full text-center py-10">加载中...</div>';
-    
-    fetch(`/api/categories?page=${page}&pageSize=${categoryPageSize}`)
-        .then(res => res.json())
-        .then(data => {
-            if (data.code === 200) {
-                categoryTotalItems = data.total;
-                categoryCurrentPage = data.page;
-                
-                if (categoryTotalPagesSpan) categoryTotalPagesSpan.innerText = Math.ceil(categoryTotalItems / categoryPageSize);
-                if (categoryCurrentPageSpan) categoryCurrentPageSpan.innerText = categoryCurrentPage;
-                
-                // Update global data (defined in admin.js)
-                window.categoriesData = data.data || [];
-                
-                // Rebuild Tree
-                if (typeof window.buildCategoryTree === 'function') {
-                    window.categoriesTree = window.buildCategoryTree(window.categoriesData);
-                }
-                
-                renderCategoryView(currentViewParentId);
-                updateCategoryPaginationButtons();
-                
-                // Also refresh dropdowns if they exist in other tabs (optional but good consistency)
-                // We might need a global event or callback for this.
-            } else {
-                window.showMessage(data.message || '加载分类失败', 'error');
-                categoryGrid.innerHTML = '<div class="col-span-full text-center py-10 text-red-500">加载失败</div>';
-            }
-        }).catch((err) => {
-            console.error('Fetch Categories Error:', err);
-            window.showMessage('网络错误: ' + err.message, 'error');
-            categoryGrid.innerHTML = '<div class="col-span-full text-center py-10 text-red-500">加载失败</div>';
-        });
-};
-
-function updateCategoryPaginationButtons() {
-    if (categoryPrevPageBtn) categoryPrevPageBtn.disabled = categoryCurrentPage <= 1;
-    if (categoryNextPageBtn) categoryNextPageBtn.disabled = categoryCurrentPage >= Math.ceil(categoryTotalItems / categoryPageSize);
-}
-
-function renderCategoryView(parentId) {
-    currentViewParentId = parentId;
-    updateCategoryBreadcrumb(parentId);
-    
-    let nodesToRender = [];
-    if (!parentId || parentId == '0') {
-        nodesToRender = window.categoriesTree || [];
-    } else {
-        // Find the node in the tree
-        const findNode = (nodes, id) => {
-            for(const node of nodes) {
-                if(node.id == id) return node;
-                if(node.children) {
-                    const found = findNode(node.children, id);
-                    if(found) return found;
-                }
-            }
-            return null;
-        };
-        const parentNode = findNode(window.categoriesTree, parentId);
-        if(parentNode && parentNode.children) {
-            nodesToRender = parentNode.children;
-        } else {
-            nodesToRender = [];
-        }
-    }
-    renderCategoryCards(nodesToRender);
-}
-
-function updateCategoryBreadcrumb(parentId) {
-    const backBtn = document.getElementById('categoryBackBtn');
-    const breadcrumb = document.getElementById('categoryBreadcrumb');
-    
-    if(!parentId || parentId == '0') {
-        if(backBtn) backBtn.classList.add('hidden');
-        if(breadcrumb) breadcrumb.textContent = '顶级分类';
-    } else {
-        if(backBtn) backBtn.classList.remove('hidden');
-        const cat = window.categoriesData.find(c => c.id == parentId);
-        if(breadcrumb) breadcrumb.textContent = cat ? cat.catelog : '未知分类';
-        
-        if (backBtn) {
-            backBtn.onclick = () => {
-                 const currentCat = window.categoriesData.find(c => c.id == parentId);
-                 if(currentCat && currentCat.parent_id && currentCat.parent_id != '0') {
-                     renderCategoryView(currentCat.parent_id);
-                 } else {
-                     renderCategoryView(null);
-                 }
-            };
-        }
-    }
-}
-
-function renderCategoryCards(categories) {
-    if (!categoryGrid) return;
-    categoryGrid.innerHTML = '';
-    if (!categories || categories.length === 0) {
-        categoryGrid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-10">没有子分类数据</div>';
-        return;
-    }
-
-    categories.forEach(item => {
-        const card = document.createElement('div');
-        const safeName = window.escapeHTML(item.catelog);
-        const siteCount = item.site_count || 0;
-        const sortValue = item.sort_order === null || item.sort_order === 9999 ? '默认' : item.sort_order;
-        const subCount = item.children ? item.children.length : 0;
-
-        // Private Icon
-        const privateIcon = item.is_private ? `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-2 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" title="私密分类"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>` : '';
-
-        // 当前图标（自定义优先，否则按名称自动匹配），存取都走 category-icons.js 这一份数据
-        const iconLib = getCategoryIconLib();
-        const iconKey = iconLib ? iconLib.pickCategoryIcon(item.catelog, item.icon) : 'tag';
-        const iconHtml = iconLib
-            ? `<span class="admin-cat-icon${item.icon ? '' : ' is-auto'}" title="${item.icon ? `自定义图标：${iconLib.CATEGORY_ICONS[item.icon]?.label || item.icon}` : '按分类名自动匹配'}">${iconLib.renderCategoryIconSvg(iconKey, 'admin-cat-icon-svg')}</span>`
-            : '';
-
-        card.className = 'site-card group bg-white border border-primary-100/60 rounded-xl shadow-sm overflow-hidden relative cursor-move';
-        card.draggable = true;
-        card.dataset.id = item.id;
-        card.dataset.sort = item.sort_order;
-
-        card.innerHTML = `
-            <div class="absolute top-2 right-2 flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity z-20">
-                <button class="category-edit-btn p-1.5 bg-blue-100 text-blue-600 rounded-full hover:bg-blue-200 transition-colors" title="编辑" data-category-id="${item.id}">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                </button>
-                <button class="category-del-btn p-1.5 bg-red-100 text-red-600 hover:bg-red-200 rounded-full transition-colors" title="删除" data-category-id="${item.id}" data-site-count="${siteCount}" data-sub-count="${subCount}">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-
-            <div class="p-5">
-                <div class="flex items-center justify-between mb-2">
-                    <div class="flex items-center min-w-0">
-                        ${iconHtml}
-                        <h3 class="text-lg font-medium text-gray-900 truncate" title="${safeName}">${safeName}</h3>
-                        ${privateIcon}
-                    </div>
-                    <span class="bg-primary-50 text-primary-700 text-xs px-2 py-1 rounded-full border border-primary-100 flex-shrink-0 ml-2">ID: ${item.id}</span>
-                </div>
-                
-                <div class="flex items-center text-sm text-gray-500 mt-4 space-x-4">
-                    <div class="flex items-center" title="直接包含的书签数">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                        </svg>
-                        <span>${siteCount}</span>
-                    </div>
-                    <div class="flex items-center" title="子分类数量">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                        </svg>
-                        <span>${subCount} 子分类</span>
-                    </div>
-                    <div class="flex items-center">
-                        <span>排序: ${sortValue}</span>
-                    </div>
-                </div>
-                
-                <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
-                    <button class="category-subs-btn text-xs flex items-center px-2 py-1 bg-indigo-50 text-indigo-600 rounded hover:bg-indigo-100 transition-colors" data-category-id="${item.id}">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                        </svg>
-                        管理子分类
-                    </button>
-                </div>
-            </div>
-        `;
-        categoryGrid.appendChild(card);
-    });
-
-    bindCategoryEvents();
-    setupCategoryDragAndDrop();
-}
-
-function bindCategoryEvents() {
-    document.querySelectorAll('.category-edit-btn').forEach(btn => {
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            const categoryId = this.getAttribute('data-category-id');
-            const category = window.categoriesData.find(c => c.id == categoryId);
-            if (category) {
-                document.getElementById('editCategoryId').value = category.id;
-                document.getElementById('editCategoryName').value = category.catelog;
-                const sortOrder = category.sort_order;
-                document.getElementById('editCategorySortOrder').value = (sortOrder === null || sortOrder === 9999) ? '' : sortOrder;
-                document.getElementById('editCategoryIsPrivate').checked = !!category.is_private;
-                
-                if (typeof window.createCascadingDropdown === 'function') {
-                    window.createCascadingDropdown('editCategoryParentWrapper', 'editCategoryParent', window.categoriesTree, category.parent_id || '0', category.id);
-                }
-
-                renderCategoryIconPicker('editCategoryIconPicker', 'editCategoryIcon', category.icon || '');
-
-                document.getElementById('editCategoryModal').style.display = 'block';
-                document.body.classList.add('modal-open');
-            } else {
-                window.showMessage('找不到分类数据', 'error');
-            }
-        });
-    });
-
-    document.querySelectorAll('.category-del-btn').forEach(btn => {
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            const category_id = this.getAttribute('data-category-id');
-            const siteCount = parseInt(this.getAttribute('data-site-count') || '0');
-            const subCount = parseInt(this.getAttribute('data-sub-count') || '0');
-            
-            if (siteCount > 0) {
-                window.showMessage(`无法删除：该分类包含 ${siteCount} 个书签`, 'error');
-                return;
-            }
-            if (subCount > 0) {
-                window.showMessage(`无法删除：该分类包含 ${subCount} 个子分类`, 'error');
-                return;
-            }
-            
-            if (!category_id) return;
-            
-            // 使用自定义模态框而不是原生 confirm
-            const deleteModal = document.getElementById('deleteCategoryConfirmModal');
-            if (deleteModal) {
-                // 解绑旧事件（如果有）
-                const confirmBtn = document.getElementById('confirmDeleteCategoryBtn');
-                const cancelBtn = document.getElementById('cancelDeleteCategoryBtn');
-                const closeBtn = document.getElementById('closeDeleteCategoryConfirmModal');
-
-                const closeModal = () => {
-                     deleteModal.style.display = 'none';
-                     document.body.classList.remove('modal-open');
-                };
-                
-                // 使用 cloneNode 快速清除所有 event listeners
-                const newConfirmBtn = confirmBtn.cloneNode(true);
-                confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
-                
-                newConfirmBtn.addEventListener('click', () => {
-                     closeModal();
-                     deleteCategory(category_id);
-                });
-
-                cancelBtn.onclick = closeModal;
-                closeBtn.onclick = closeModal;
-                deleteModal.onclick = (event) => {
-                     if (event.target === deleteModal) closeModal();
-                };
-                
-                deleteModal.style.display = 'block';
-                document.body.classList.add('modal-open');
-            } else if (confirm('确定删除该分类吗？')) {
-                deleteCategory(category_id);
-            }
-        });
-    });
-  
-    document.querySelectorAll('.category-subs-btn').forEach(btn => {
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            const categoryId = this.getAttribute('data-category-id');
-            renderCategoryView(categoryId);
-        });
-    });
-}
-
-function deleteCategory(id) {
-    fetch('/api/categories/' + encodeURIComponent(id), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reset: true }) // Logical delete or reset
-    }).then(res => res.json()).then(data => {
-        if (data.code === 200) {
-            window.showMessage('删除成功', 'success');
-            // Refresh categories and also bookmarks configs because dropdowns/counts might change
-            fetchCategories();
-            if (typeof fetchConfigs === 'function') fetchConfigs();
-            if (typeof window.loadGlobalCategories === 'function') window.loadGlobalCategories();
-        } else {
-            window.showMessage(data.message || '删除失败', 'error');
-        }
-    });
-}
-
-function setupCategoryDragAndDrop() {
-    const cards = document.querySelectorAll('#categoryGrid .site-card');
-    let draggedItem = null;
-
-    cards.forEach(card => {
-        card.addEventListener('dragstart', function (e) {
-            draggedItem = this;
-            this.classList.add('opacity-50', 'scale-95');
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/html', this.innerHTML);
-        });
-
-        card.addEventListener('dragend', function () {
-            this.classList.remove('opacity-50', 'scale-95');
-            draggedItem = null;
-            document.querySelectorAll('#categoryGrid .site-card').forEach(c => c.classList.remove('border-2', 'border-accent-500'));
-        });
-
-        card.addEventListener('dragover', function (e) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            this.classList.add('border-2', 'border-accent-500');
-        });
-
-        card.addEventListener('dragleave', function () {
-            this.classList.remove('border-2', 'border-accent-500');
-        });
-
-        card.addEventListener('drop', function (e) {
-            e.preventDefault();
-            this.classList.remove('border-2', 'border-accent-500');
-
-            if (draggedItem !== this) {
-                const allCards = Array.from(categoryGrid.children);
-                const draggedIdx = allCards.indexOf(draggedItem);
-                const droppedIdx = allCards.indexOf(this);
-
-                if (draggedIdx < droppedIdx) {
-                    this.after(draggedItem);
-                } else {
-                    this.before(draggedItem);
-                }
-
-                saveCategorySortOrder();
-            }
-        });
-    });
-}
-
-function saveCategorySortOrder() {
-    const cards = document.querySelectorAll('#categoryGrid .site-card');
-    const items = [];
-
-    cards.forEach((card, index) => {
-        const id = Number(card.dataset.id);
-        const newSortOrder = index + 1;
-        const category = window.categoriesData.find(c => c.id == id);
-        if (!category) return;
-
-        items.push({
-            id,
-            sort_order: newSortOrder
-        });
-    });
-
-    if (items.length > 0) {
-        window.showMessage('正在保存分类排序...', 'info');
-        fetch('/api/categories/reorder', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ items })
-        })
-            .then(res => res.json())
-            .then(data => {
-                if (data.code !== 200) {
-                    window.showMessage(data.message || '分类排序失败', 'error');
-                    return;
-                }
-
-                window.showMessage('分类排序已保存', 'success');
-
-                items.forEach(item => {
-                    const category = window.categoriesData.find(c => c.id == item.id);
-                    if (category) {
-                        category.sort_order = item.sort_order;
-                    }
-                });
-
-                // Refresh to sync state
-                fetchCategories();
-                // Also refresh main config as order might affect things? Probably not but safe.
-                if (typeof fetchConfigs === 'function') fetchConfigs();
-            })
-            .catch(err => window.showMessage('保存排序失败: ' + err.message, 'error'));
-    }
-}
-
-
-// ========== 分类图标选择器 ==========
-// 图标库来自 /js/category-icons.js（由 functions/lib/category-icons.js 生成），全部离线内置。
-function getCategoryIconLib() {
+  function getCategoryIconLib() {
     return window.IoriCategoryIcons || null;
-}
+  }
 
-function renderCategoryIconPicker(containerId, inputId, currentKey) {
-    const container = document.getElementById(containerId);
-    const input = document.getElementById(inputId);
+  // ========== 树形渲染 ==========
+  function buildVisibleIds(nodes, query) {
+    const visible = new Set();
+    const walk = (list, ancestors) => {
+      list.forEach(node => {
+        const id = Number(node.id);
+        const matched = String(node.catelog || '').toLowerCase().includes(query);
+        if (matched) {
+          visible.add(id);
+          ancestors.forEach(ancestorId => visible.add(ancestorId));
+          const addDescendants = children => children.forEach(child => {
+            visible.add(Number(child.id));
+            addDescendants(child.children || []);
+          });
+          addDescendants(node.children || []);
+        }
+        walk(node.children || [], ancestors.concat(id));
+      });
+    };
+    walk(nodes, []);
+    return visible;
+  }
+
+  function highlightName(name, query) {
+    const safe = escapeHtml(name);
+    if (!query) return safe;
+    const escapedQuery = escapeHtml(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return safe.replace(new RegExp(escapedQuery, 'i'), match => `<span class="cat-tree-mark">${match}</span>`);
+  }
+
+  function nodeHtml(node, depth, visible) {
+    const id = Number(node.id);
+    const name = String(node.catelog || '');
+    const children = (node.children || []).filter(child => !visible || visible.has(Number(child.id)));
+    const childTotal = (node.children || []).length;
+    const hasChildren = childTotal > 0;
+    const expanded = state.query ? children.length > 0 : !state.collapsed.has(id);
     const lib = getCategoryIconLib();
-    if (!container || !input) return;
+    const iconKey = lib ? lib.pickCategoryIcon(name, node.icon) : 'tag';
+    const iconLabel = node.icon && lib?.CATEGORY_ICONS?.[node.icon]
+      ? `自定义图标：${lib.CATEGORY_ICONS[node.icon].label || node.icon}`
+      : '按分类名自动匹配图标';
+    const iconSvg = lib ? lib.renderCategoryIconSvg(iconKey, 'admin-cat-icon-svg') : '';
+    const siteCount = Number(node.site_count || 0);
 
-    const selected = lib ? lib.normalizeCategoryIcon(currentKey) : '';
-    input.value = selected;
-    container.innerHTML = '';
+    return `
+      <div class="cat-node" data-id="${id}" data-depth="${depth}" role="treeitem"${hasChildren ? ` aria-expanded="${expanded}"` : ''}>
+        <div class="cat-row">
+          <button type="button" class="cat-caret${hasChildren ? '' : ' is-empty'}" aria-label="展开或折叠${hasChildren ? '（' + childTotal + ' 个子分类）' : ''}"${hasChildren ? '' : ' tabindex="-1" aria-hidden="true"'}>${SVG.caret}</button>
+          <span class="cat-handle" title="拖动调整顺序或层级">⠿</span>
+          <span class="admin-cat-icon${node.icon ? '' : ' is-auto'}" title="${escapeHtml(iconLabel)}">${iconSvg}</span>
+          <span class="cat-name" title="${escapeHtml(name)}">${highlightName(name, state.query)}</span>
+          ${node.is_private ? `<span class="cat-lock">${SVG.lock}私密</span>` : ''}
+          <span class="cat-tag" title="该分类直接包含的书签数">书签 ${siteCount}</span>
+          ${hasChildren ? `<span class="cat-tag" title="直接子分类数量">子分类 ${childTotal}</span>` : ''}
+          <span class="cat-tag cat-tag-id">ID ${id}</span>
+          <div class="cat-actions">
+            <button type="button" data-act="add-child" title="新增子分类">${SVG.plus}</button>
+            <button type="button" data-act="edit" title="编辑分类">${SVG.edit}</button>
+            <button type="button" data-act="delete" title="删除分类">${SVG.trash}</button>
+          </div>
+        </div>
+        ${hasChildren ? `<div class="cat-children"${expanded ? '' : ' hidden'}">${children.map(child => nodeHtml(child, depth + 1, visible)).join('')}</div>` : ''}
+      </div>
+    `;
+  }
 
-    if (!lib) {
-        container.innerHTML = '<span class="icon-picker-empty">图标库未加载，刷新页面试试</span>';
-        return;
+  function countCategories(nodes) {
+    return nodes.reduce((sum, node) => sum + 1 + countCategories(node.children || []), 0);
+  }
+
+  function countVisibleCategories(node, visible) {
+    if (!visible.has(Number(node.id))) return 0;
+    return 1 + (node.children || []).reduce((sum, child) => sum + countVisibleCategories(child, visible), 0);
+  }
+
+  function renderTree() {
+    if (!treeEl) return;
+
+    const roots = window.categoriesTree || [];
+    const query = state.query.trim().toLowerCase();
+
+    if (!roots.length) {
+      treeEl.innerHTML = '<div class="cat-tree-empty">还没有分类，点「新增一级分类」开始。</div>';
+      if (summaryEl) summaryEl.textContent = '';
+      return;
     }
 
-    Object.entries(lib.CATEGORY_ICONS).forEach(([key, icon]) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `icon-picker-item${key === selected || (key === 'auto' && selected === '') ? ' is-selected' : ''}`;
-        btn.dataset.iconKey = key;
-        btn.title = icon.label || key;
-        btn.setAttribute('aria-label', icon.label || key);
-        btn.innerHTML = key === 'auto'
-            ? '<span class="icon-picker-auto">自动</span>'
-            : lib.renderCategoryIconSvg(key, 'icon-picker-svg');
-        container.appendChild(btn);
-    });
+    const visible = query ? buildVisibleIds(roots, query) : null;
+    const shownRoots = visible ? roots.filter(node => visible.has(Number(node.id))) : roots;
 
-    if (container.dataset.bound === 'true') return;
-    container.dataset.bound = 'true';
-    container.addEventListener('click', (event) => {
-        const btn = event.target.closest('.icon-picker-item');
-        if (!btn) return;
-        const key = btn.dataset.iconKey === 'auto' ? '' : btn.dataset.iconKey;
-        const targetInput = document.getElementById(container.dataset.target || inputId);
-        if (targetInput) targetInput.value = key;
-        container.querySelectorAll('.icon-picker-item').forEach(item => {
-            item.classList.toggle('is-selected', item === btn);
-        });
-    });
-}
+    if (!shownRoots.length) {
+      treeEl.innerHTML = '<div class="cat-tree-empty">没有匹配「' + escapeHtml(state.query.trim()) + '」的分类。</div>';
+      if (summaryEl) summaryEl.textContent = '0 个匹配';
+      return;
+    }
 
-// ========== 编辑分类功能 ==========
-const editCategoryModal = document.getElementById('editCategoryModal');
-const closeEditCategoryModal = document.getElementById('closeEditCategoryModal');
-const editCategoryForm = document.getElementById('editCategoryForm');
+    treeEl.innerHTML = shownRoots.map(node => nodeHtml(node, 0, visible)).join('');
 
-const cancelEditCategoryBtn = document.getElementById('cancelEditCategoryBtn');
-if (cancelEditCategoryBtn) {
-  cancelEditCategoryBtn.addEventListener('click', () => {
-    editCategoryModal.style.display = 'none';
-    document.body.classList.remove('modal-open');
-  });
-}
+    if (summaryEl) {
+      const total = countCategories(roots);
+      const shown = visible
+        ? shownRoots.reduce((sum, node) => sum + countVisibleCategories(node, visible), 0)
+        : total;
+      summaryEl.textContent = visible
+        ? `匹配 ${shown} 个 / 共 ${total} 个分类`
+        : `共 ${total} 个分类 · ${roots.length} 个一级分类`;
+    }
+  }
 
-if (closeEditCategoryModal) {
-    closeEditCategoryModal.addEventListener('click', () => {
-        editCategoryModal.style.display = 'none';
-        document.body.classList.remove('modal-open');
-    });
-}
+  function toggleNodeExpanded(nodeEl) {
+    const id = Number(nodeEl.dataset.id);
+    const childrenEl = nodeEl.querySelector(':scope > .cat-children');
+    if (!childrenEl) return;
+    const expanded = nodeEl.getAttribute('aria-expanded') === 'true';
+    const next = !expanded;
+    nodeEl.setAttribute('aria-expanded', String(next));
+    childrenEl.hidden = !next;
+    if (next) state.collapsed.delete(id);
+    else state.collapsed.add(id);
+    saveCollapsed();
+  }
 
-if (editCategoryForm) {
-    editCategoryForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-
-        const id = document.getElementById('editCategoryId').value;
-        const categoryName = document.getElementById('editCategoryName').value.trim();
-        const sortOrder = document.getElementById('editCategorySortOrder').value.trim();
-        const parentId = document.getElementById('editCategoryParent').value;
-        const isPrivate = document.getElementById('editCategoryIsPrivate').checked;
-
-        if (!categoryName) {
-            window.showMessage('分类名称不能为空', 'error');
-            return;
+  function setAllExpanded(expanded) {
+    state.collapsed = new Set();
+    if (!expanded) {
+      const walk = nodes => nodes.forEach(node => {
+        if ((node.children || []).length > 0) {
+          state.collapsed.add(Number(node.id));
+          walk(node.children);
         }
+      });
+      walk(window.categoriesTree || []);
+    }
+    saveCollapsed();
+    renderTree();
+  }
 
-        // Check duplicate name (excluding self)
-        const isDuplicate = window.categoriesData.some(category => category.catelog === categoryName && category.id != id);
-        if (isDuplicate) {
-            window.showMessage('该分类名称已存在', 'error');
-            return;
+  // ========== 拉取数据 ==========
+  window.fetchCategories = function (page = categoryCurrentPage) {
+    if (!treeEl) return;
+    categoryCurrentPage = page;
+
+    treeEl.innerHTML = '<div class="cat-tree-empty">加载中…</div>';
+
+    return fetch(`/api/categories?page=${page}&pageSize=${categoryPageSize}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.code !== 200) {
+          window.showMessage(data.message || '加载分类失败', 'error');
+          treeEl.innerHTML = '<div class="cat-tree-empty">加载失败，请刷新重试</div>';
+          return;
+        }
+        window.categoriesData = data.data || [];
+        window.categoriesTree = typeof window.buildCategoryTree === 'function'
+          ? window.buildCategoryTree(window.categoriesData)
+          : (window.categoriesTree || []);
+        renderTree();
+      })
+      .catch(err => {
+        console.error('Fetch Categories Error:', err);
+        window.showMessage('网络错误: ' + err.message, 'error');
+        treeEl.innerHTML = '<div class="cat-tree-empty">加载失败，请刷新重试</div>';
+      });
+  };
+
+  // ========== 行内交互 ==========
+  function bindTreeEvents() {
+    if (!treeEl || treeEl.dataset.bound === 'true') return;
+    treeEl.dataset.bound = 'true';
+
+    treeEl.addEventListener('click', event => {
+      const caret = event.target.closest('.cat-caret');
+      if (caret) {
+        const nodeEl = caret.closest('.cat-node');
+        if (nodeEl) toggleNodeExpanded(nodeEl);
+        return;
+      }
+
+      const actionBtn = event.target.closest('.cat-actions button');
+      if (!actionBtn) return;
+      const nodeEl = actionBtn.closest('.cat-node');
+      if (!nodeEl) return;
+      const category = getCategoryMap().get(Number(nodeEl.dataset.id));
+      if (!category) return;
+
+      const act = actionBtn.dataset.act;
+      if (act === 'add-child') openAddCategoryModal(category.id);
+      else if (act === 'edit') openEditCategoryModal(category.id);
+      else if (act === 'delete') openDeleteCategoryModal(category);
+    });
+
+    treeEl.addEventListener('pointerdown', onHandlePointerDown);
+  }
+
+  // ========== 拖拽 ==========
+  function isDescendantOf(candidateId, ancestorId) {
+    const map = getCategoryMap();
+    let current = map.get(Number(candidateId));
+    let guard = 0;
+    while (current && guard < 200) {
+      guard += 1;
+      const parentId = Number(current.parent_id || 0);
+      if (!parentId) return false;
+      if (parentId === Number(ancestorId)) return true;
+      current = map.get(parentId);
+    }
+    return false;
+  }
+
+  function clearDropMarks() {
+    treeEl.querySelectorAll('.cat-row').forEach(row => {
+      row.classList.remove('is-drop-before', 'is-drop-after', 'is-drop-inside', 'is-drop-invalid');
+    });
+  }
+
+  function onHandlePointerDown(event) {
+    const handle = event.target.closest('.cat-handle');
+    if (!handle || event.button > 0) return;
+    const nodeEl = handle.closest('.cat-node');
+    if (!nodeEl) return;
+
+    event.preventDefault();
+
+    const ghost = document.createElement('div');
+    ghost.className = 'cat-drag-ghost';
+    ghost.textContent = nodeEl.querySelector('.cat-name')?.textContent || '';
+    document.body.appendChild(ghost);
+
+    state.drag = {
+      id: Number(nodeEl.dataset.id),
+      nodeEl,
+      ghost,
+      drop: null,
+      expandTimer: null,
+      expandTarget: null,
+    };
+
+    nodeEl.classList.add('is-dragging');
+    document.body.classList.add('cat-dragging');
+    positionGhost(event.clientX, event.clientY);
+
+    document.addEventListener('pointermove', onDragMove);
+    document.addEventListener('pointerup', onDragEnd);
+    document.addEventListener('pointercancel', onDragCancel);
+    document.addEventListener('keydown', onDragKeydown);
+  }
+
+  function positionGhost(x, y) {
+    const ghost = state.drag?.ghost;
+    if (!ghost) return;
+    ghost.style.left = x + 'px';
+    ghost.style.top = y + 'px';
+  }
+
+  function onDragMove(event) {
+    const drag = state.drag;
+    if (!drag) return;
+    event.preventDefault();
+    positionGhost(event.clientX, event.clientY);
+
+    const hit = document.elementFromPoint(event.clientX, event.clientY);
+    const row = hit?.closest?.('.cat-row');
+    clearDropMarks();
+
+    if (!row || !treeEl.contains(row)) {
+      drag.drop = null;
+      return;
+    }
+
+    const targetNode = row.closest('.cat-node');
+    const targetId = Number(targetNode.dataset.id);
+    const target = getCategoryMap().get(targetId);
+    if (!target) {
+      drag.drop = null;
+      return;
+    }
+
+    const rect = row.getBoundingClientRect();
+    const ratio = rect.height ? (event.clientY - rect.top) / rect.height : 0.5;
+    const mode = ratio < 0.28 ? 'before' : ratio > 0.72 ? 'after' : 'inside';
+
+    let allowed = targetId !== drag.id;
+    if (allowed) {
+      const parentId = mode === 'inside' ? targetId : Number(target.parent_id || 0);
+      // 拖到自己身上、或拖进自己的子树都会成环，直接判非法
+      allowed = parentId !== drag.id && !isDescendantOf(parentId, drag.id);
+    }
+
+    if (!allowed) {
+      row.classList.add('is-drop-invalid');
+      drag.drop = null;
+      return;
+    }
+
+    row.classList.add(`is-drop-${mode}`);
+    drag.drop = {
+      targetId,
+      mode,
+      parentId: mode === 'inside' ? targetId : Number(target.parent_id || 0),
+    };
+
+    if (mode === 'inside') scheduleAutoExpand(drag, targetNode);
+    else cancelAutoExpand(drag);
+  }
+
+  function scheduleAutoExpand(drag, nodeEl) {
+    const childrenEl = nodeEl.querySelector(':scope > .cat-children');
+    if (!childrenEl || !childrenEl.hidden) return;
+    if (drag.expandTarget === nodeEl) return;
+    cancelAutoExpand(drag);
+    drag.expandTarget = nodeEl;
+    drag.expandTimer = window.setTimeout(() => {
+      const current = state.drag;
+      if (!current || current !== drag) return;
+      if (nodeEl.isConnected) toggleNodeExpanded(nodeEl);
+      drag.expandTimer = null;
+      drag.expandTarget = null;
+    }, 550);
+  }
+
+  function cancelAutoExpand(drag) {
+    if (drag.expandTimer) {
+      window.clearTimeout(drag.expandTimer);
+      drag.expandTimer = null;
+    }
+    drag.expandTarget = null;
+  }
+
+  function onDragKeydown(event) {
+    if (event.key === 'Escape') onDragCancel();
+  }
+
+  function finishDrag() {
+    const drag = state.drag;
+    if (!drag) return;
+    cancelAutoExpand(drag);
+    drag.ghost?.remove();
+    drag.nodeEl?.classList.remove('is-dragging');
+    document.body.classList.remove('cat-dragging');
+    clearDropMarks();
+    document.removeEventListener('pointermove', onDragMove);
+    document.removeEventListener('pointerup', onDragEnd);
+    document.removeEventListener('pointercancel', onDragCancel);
+    document.removeEventListener('keydown', onDragKeydown);
+    state.drag = null;
+  }
+
+  function onDragCancel() {
+    finishDrag();
+  }
+
+  function onDragEnd() {
+    const drag = state.drag;
+    if (!drag) return;
+    const drop = drag.drop;
+    finishDrag();
+    if (!drop) return;
+
+    let beforeId = null;
+    if (drop.mode === 'before') {
+      beforeId = drop.targetId;
+    } else if (drop.mode === 'after') {
+      beforeId = findNextSiblingId(drop.targetId, drag.id);
+    }
+
+    submitMove(drag.id, drop.parentId, beforeId);
+  }
+
+  function findNextSiblingId(targetId, draggingId) {
+    const nodeEl = treeEl.querySelector(`.cat-node[data-id="${targetId}"]`);
+    if (!nodeEl) return null;
+    let sibling = nodeEl.nextElementSibling;
+    while (sibling) {
+      if (sibling.classList.contains('cat-node')) {
+        const id = Number(sibling.dataset.id);
+        if (id !== draggingId) return id;
+      }
+      sibling = sibling.nextElementSibling;
+    }
+    return null;
+  }
+
+  function submitMove(id, parentId, beforeId) {
+    window.showMessage('正在保存分类位置…', 'info');
+    fetch('/api/categories/move', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, parent_id: parentId, before_id: beforeId }),
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.code !== 200) {
+          window.showMessage(data.message || '移动分类失败', 'error');
+        } else {
+          window.showMessage('分类位置已保存', 'success');
+        }
+        return window.fetchCategories();
+      })
+      .then(() => {
+        if (typeof window.loadGlobalCategories === 'function') window.loadGlobalCategories();
+      })
+      .catch(err => window.showMessage('移动分类失败: ' + err.message, 'error'));
+  }
+
+  // ========== 新增 / 编辑 ==========
+  function showModal(modal) {
+    if (!modal) return;
+    modal.style.display = 'block';
+    document.body.classList.add('modal-open');
+  }
+
+  function hideModal(modal) {
+    if (!modal) return;
+    modal.style.display = 'none';
+    document.body.classList.remove('modal-open');
+  }
+
+  function openAddCategoryModal(parentId = 0) {
+    const modal = document.getElementById('addCategoryModal');
+    if (!modal) return;
+    const parent = Number(parentId) || 0;
+    const heading = modal.querySelector('h2');
+    if (heading) heading.textContent = parent ? '新增子分类' : '新增分类';
+
+    const nameInput = document.getElementById('newCategoryName');
+    if (nameInput) nameInput.value = '';
+    const sortInput = document.getElementById('newCategorySortOrder');
+    if (sortInput) sortInput.value = '';
+    const privateInput = document.getElementById('newCategoryIsPrivate');
+    if (privateInput) privateInput.checked = false;
+
+    if (typeof window.createCascadingDropdown === 'function') {
+      window.createCascadingDropdown('newCategoryParentWrapper', 'newCategoryParent', window.categoriesTree || [], String(parent));
+    }
+    const parentInput = document.getElementById('newCategoryParent');
+    if (parentInput) parentInput.value = String(parent);
+
+    // 先显示弹窗再渲染图标选择器：隐藏状态下容器高度为 0，无法把已选图标滚到可视区
+    showModal(modal);
+    renderCategoryIconPicker('newCategoryIconPicker', 'newCategoryIcon', '');
+    nameInput?.focus();
+  }
+
+  function openEditCategoryModal(categoryId) {
+    const category = getCategoryMap().get(Number(categoryId));
+    if (!category) {
+      window.showMessage('找不到分类数据', 'error');
+      return;
+    }
+    const modal = document.getElementById('editCategoryModal');
+    if (!modal) return;
+
+    document.getElementById('editCategoryId').value = category.id;
+    document.getElementById('editCategoryName').value = category.catelog;
+    const sortOrder = category.sort_order;
+    document.getElementById('editCategorySortOrder').value =
+      (sortOrder === null || sortOrder === undefined || sortOrder === 9999) ? '' : sortOrder;
+    document.getElementById('editCategoryIsPrivate').checked = !!category.is_private;
+
+    if (typeof window.createCascadingDropdown === 'function') {
+      window.createCascadingDropdown('editCategoryParentWrapper', 'editCategoryParent', window.categoriesTree || [], category.parent_id || '0', category.id);
+    }
+
+    showModal(modal);
+    renderCategoryIconPicker('editCategoryIconPicker', 'editCategoryIcon', category.icon || '');
+  }
+
+  function refreshAfterChange() {
+    window.fetchCategories();
+    if (typeof window.fetchConfigs === 'function') window.fetchConfigs();
+    if (typeof window.loadGlobalCategories === 'function') window.loadGlobalCategories();
+  }
+
+  // ========== 删除 ==========
+  function openDeleteCategoryModal(category) {
+    const siteCount = Number(category.site_count || 0);
+    // 扁平数据里没有 children，子分类数量按 parent_id 现算
+    const childCount = (window.categoriesData || []).filter(
+      item => Number(item.parent_id || 0) === Number(category.id)
+    ).length;
+
+    if (siteCount > 0) {
+      window.showMessage(`无法删除：该分类包含 ${siteCount} 个书签，请先移动或删除书签`, 'error');
+      return;
+    }
+
+    const modal = document.getElementById('deleteCategoryConfirmModal');
+    if (!modal) return;
+
+    const nameEl = document.getElementById('deleteCategoryName');
+    if (nameEl) nameEl.textContent = category.catelog;
+
+    if (deleteChildrenOptions) {
+      deleteChildrenOptions.hidden = childCount === 0;
+      if (deleteChildCountEl) deleteChildCountEl.textContent = String(childCount);
+    }
+    modal.querySelectorAll('input[name="deleteChildrenMode"]').forEach(input => {
+      input.checked = input.value === 'block';
+    });
+
+    const confirmBtn = document.getElementById('confirmDeleteCategoryBtn');
+    if (confirmBtn) {
+      // 每次都换一个新节点，避免上一次的监听器残留
+      const freshBtn = confirmBtn.cloneNode(true);
+      confirmBtn.parentNode.replaceChild(freshBtn, confirmBtn);
+      freshBtn.addEventListener('click', () => {
+        const checked = modal.querySelector('input[name="deleteChildrenMode"]:checked');
+        const mode = childCount === 0 ? 'block' : (checked?.value || 'block');
+        hideModal(modal);
+        deleteCategory(category.id, mode);
+      });
+    }
+
+    const cancelBtn = document.getElementById('cancelDeleteCategoryBtn');
+    if (cancelBtn) cancelBtn.onclick = () => hideModal(modal);
+    const closeBtn = document.getElementById('closeDeleteCategoryConfirmModal');
+    if (closeBtn) closeBtn.onclick = () => hideModal(modal);
+    modal.onclick = event => {
+      if (event.target === modal) hideModal(modal);
+    };
+
+    showModal(modal);
+  }
+
+  function deleteCategory(id, childrenMode = 'block') {
+    fetch('/api/categories/' + encodeURIComponent(id), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reset: true, children_mode: childrenMode }),
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.code === 200) {
+          window.showMessage('删除成功', 'success');
+          refreshAfterChange();
+        } else {
+          window.showMessage(data.message || '删除失败', 'error');
+        }
+      })
+      .catch(err => window.showMessage('网络错误: ' + err.message, 'error'));
+  }
+
+  // ========== 表单提交 ==========
+  function bindForms() {
+    const addForm = document.getElementById('addCategoryForm');
+    const addModal = document.getElementById('addCategoryModal');
+    if (addForm && addForm.dataset.bound !== 'true') {
+      addForm.dataset.bound = 'true';
+      addForm.addEventListener('submit', event => {
+        event.preventDefault();
+
+        const name = document.getElementById('newCategoryName').value.trim();
+        if (!name) {
+          window.showMessage('分类名称不能为空', 'error');
+          return;
+        }
+        if ((window.categoriesData || []).some(cat => cat.catelog === name && String(cat.parent_id || 0) === String(document.getElementById('newCategoryParent').value || 0))) {
+          window.showMessage('同一父级下已存在同名分类', 'error');
+          return;
         }
 
         const payload = {
-            catelog: categoryName,
-            parent_id: parentId,
-            is_private: isPrivate,
-            icon: document.getElementById('editCategoryIcon')?.value || ''
+          catelog: name,
+          parent_id: document.getElementById('newCategoryParent').value || '0',
+          is_private: document.getElementById('newCategoryIsPrivate').checked,
+          icon: document.getElementById('newCategoryIcon')?.value || '',
         };
-
-        if (sortOrder !== '') {
-            payload.sort_order = Number(sortOrder);
-        }
-
-        fetch(`/api/categories/${id}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        }).then(res => res.json())
-            .then(data => {
-                if (data.code === 200) {
-                    window.showMessage('分类更新成功', 'success');
-                    editCategoryModal.style.display = 'none';
-                    document.body.classList.remove('modal-open');
-                    fetchCategories(categoryCurrentPage);
-                    // 刷新主界面数据（因为分类名可能变了）
-                    if (typeof fetchConfigs === 'function') fetchConfigs();
-                    if (typeof window.loadGlobalCategories === 'function') window.loadGlobalCategories();
-                } else {
-                    window.showMessage(data.message || '分类更新失败', 'error');
-                }
-            }).catch(err => {
-                window.showMessage('网络错误: ' + err.message, 'error');
-            });
-    });
-}
-
-// ========== 新增分类功能 ==========
-const addCategoryModal = document.getElementById('addCategoryModal');
-const closeCategoryModal = document.getElementById('closeCategoryModal');
-const addCategoryForm = document.getElementById('addCategoryForm');
-
-const cancelAddCategoryBtn = document.getElementById('cancelAddCategoryBtn');
-if (cancelAddCategoryBtn) {
-  cancelAddCategoryBtn.addEventListener('click', () => {
-    addCategoryModal.style.display = 'none';
-    document.body.classList.remove('modal-open');
-    if (addCategoryForm) addCategoryForm.reset();
-  });
-}
-
-if (closeCategoryModal) {
-    closeCategoryModal.addEventListener('click', () => {
-        addCategoryModal.style.display = 'none';
-        document.body.classList.remove('modal-open');
-        addCategoryForm.reset();
-    });
-}
-
-// 提交新增分类表单
-if (addCategoryForm) {
-    addCategoryForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-
-        const categoryName = document.getElementById('newCategoryName').value.trim();
         const sortOrder = document.getElementById('newCategorySortOrder').value.trim();
-        const parentId = document.getElementById('newCategoryParent').value;
-        const isPrivate = document.getElementById('newCategoryIsPrivate').checked;
-
-        if (!categoryName) {
-            window.showMessage('分类名称不能为空', 'error');
-            return;
-        }
-
-        const payload = {
-            catelog: categoryName,
-            parent_id: parentId,
-            is_private: isPrivate,
-            icon: document.getElementById('newCategoryIcon')?.value || ''
-        };
-
-        if (sortOrder !== '') {
-            payload.sort_order = Number(sortOrder);
-        }
+        if (sortOrder !== '') payload.sort_order = Number(sortOrder);
 
         fetch('/api/categories/create', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        }).then(res => res.json())
-            .then(data => {
-                if (data.code === 201 || data.code === 200) {
-                    window.showMessage('分类创建成功', 'success');
-                    addCategoryModal.style.display = 'none';
-                    document.body.classList.remove('modal-open');
-                    addCategoryForm.reset();
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+          .then(res => res.json())
+          .then(data => {
+            if (data.code === 200 || data.code === 201) {
+              window.showMessage('分类创建成功', 'success');
+              hideModal(addModal);
+              addForm.reset();
+              refreshAfterChange();
+            } else {
+              window.showMessage(data.message || '分类创建失败', 'error');
+            }
+          })
+          .catch(err => window.showMessage('网络错误: ' + err.message, 'error'));
+      });
+    }
 
-                    fetchCategories();
-                    // 刷新主界面数据（因为主界面数据也变了，比如下拉框需要更新）
-                    if (typeof fetchConfigs === 'function') fetchConfigs();
-                    if (typeof window.loadGlobalCategories === 'function') window.loadGlobalCategories();
-                } else {
-                    window.showMessage(data.message || '分类创建失败', 'error');
-                }
-            }).catch(err => {
-                window.showMessage('网络错误: ' + err.message, 'error');
-            });
+    const editForm = document.getElementById('editCategoryForm');
+    const editModal = document.getElementById('editCategoryModal');
+    if (editForm && editForm.dataset.bound !== 'true') {
+      editForm.dataset.bound = 'true';
+      editForm.addEventListener('submit', event => {
+        event.preventDefault();
+
+        const id = document.getElementById('editCategoryId').value;
+        const name = document.getElementById('editCategoryName').value.trim();
+        const parentId = document.getElementById('editCategoryParent').value;
+        if (!name) {
+          window.showMessage('分类名称不能为空', 'error');
+          return;
+        }
+
+        const duplicated = (window.categoriesData || []).some(cat =>
+          cat.catelog === name && String(cat.id) !== String(id) && String(cat.parent_id || 0) === String(parentId || 0)
+        );
+        if (duplicated) {
+          window.showMessage('同一父级下已存在同名分类', 'error');
+          return;
+        }
+
+        const payload = {
+          catelog: name,
+          parent_id: parentId,
+          is_private: document.getElementById('editCategoryIsPrivate').checked,
+          icon: document.getElementById('editCategoryIcon')?.value || '',
+        };
+        const sortOrder = document.getElementById('editCategorySortOrder').value.trim();
+        if (sortOrder !== '') payload.sort_order = Number(sortOrder);
+
+        fetch(`/api/categories/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+          .then(res => res.json())
+          .then(data => {
+            if (data.code === 200) {
+              window.showMessage('分类更新成功', 'success');
+              hideModal(editModal);
+              refreshAfterChange();
+            } else {
+              window.showMessage(data.message || '分类更新失败', 'error');
+            }
+          })
+          .catch(err => window.showMessage('网络错误: ' + err.message, 'error'));
+      });
+    }
+
+    // 关闭按钮 / 取消按钮
+    const closers = [
+      ['closeCategoryModal', 'addCategoryModal'],
+      ['cancelAddCategoryBtn', 'addCategoryModal'],
+      ['closeEditCategoryModal', 'editCategoryModal'],
+      ['cancelEditCategoryBtn', 'editCategoryModal'],
+    ];
+    closers.forEach(([buttonId, modalId]) => {
+      const button = document.getElementById(buttonId);
+      const modal = document.getElementById(modalId);
+      if (!button || !modal || button.dataset.bound === 'true') return;
+      button.dataset.bound = 'true';
+      button.addEventListener('click', () => hideModal(modal));
     });
-}
+  }
+
+  // ========== 图标选择器（离线图标库） ==========
+  function shortIconLabel(label) {
+    return String(label || '').split(' / ')[0];
+  }
+
+  function iconPickerItemHtml(key, selected) {
+    const lib = getCategoryIconLib();
+    const icon = lib?.CATEGORY_ICONS?.[key] || {};
+    const isAuto = key === 'auto';
+    const active = isAuto ? selected === '' : selected === key;
+    const label = isAuto ? '自动' : shortIconLabel(icon.label || key);
+    return `<button type="button" class="icon-picker-item${active ? ' is-selected' : ''}" data-icon-key="${escapeHtml(key)}" title="${escapeHtml(isAuto ? '自动（按分类名匹配）' : (icon.label || key))}" role="option" aria-selected="${active}">
+      ${isAuto ? '<span class="icon-picker-auto">自动</span>' : lib.renderCategoryIconSvg(key, 'icon-picker-svg')}
+      <span class="icon-picker-label">${escapeHtml(label)}</span>
+    </button>`;
+  }
+
+  function renderCategoryIconPicker(containerId, inputId, currentKey) {
+    const container = document.getElementById(containerId);
+    const input = document.getElementById(inputId);
+    if (!container || !input) return;
+
+    const lib = getCategoryIconLib();
+    const selected = lib ? lib.normalizeCategoryIcon(currentKey) : '';
+    input.value = selected;
+
+    if (!lib) {
+      container.innerHTML = '<p class="icon-picker-empty is-error">图标库未加载，请刷新页面</p>';
+      return;
+    }
+
+    const groups = lib.CATEGORY_ICON_GROUPS || [];
+    container.__picker = { selected, query: '', group: '' };
+    container.innerHTML = `
+      <div class="icon-picker-head">
+        <label class="icon-picker-search">
+          ${SVG.search}
+          <input type="search" class="icon-picker-query" placeholder="搜索图标：游戏 / 云 / 钱包 / pdf" autocomplete="off" aria-label="搜索分类图标">
+        </label>
+        <span class="icon-picker-current"></span>
+      </div>
+      <div class="icon-picker-groups" role="tablist" aria-label="图标分组">
+        <button type="button" class="icon-picker-chip is-active" data-group="">全部</button>
+        ${groups.map(group => `<button type="button" class="icon-picker-chip" data-group="${escapeHtml(group.key)}">${escapeHtml(group.label)}</button>`).join('')}
+      </div>
+      <div class="icon-picker-grid" role="listbox" aria-label="分类图标"></div>
+      <p class="icon-picker-count"></p>
+    `;
+
+    const grid = container.querySelector('.icon-picker-grid');
+    const countEl = container.querySelector('.icon-picker-count');
+    const currentEl = container.querySelector('.icon-picker-current');
+
+    container.__paint = () => {
+      const picker = container.__picker;
+      const keys = lib.searchCategoryIcons(picker.query, picker.group);
+
+      if (keys.length) {
+        grid.innerHTML = keys.map(key => iconPickerItemHtml(key, picker.selected)).join('');
+      } else {
+        grid.innerHTML = '<p class="icon-picker-empty">没有匹配的图标，换个关键词试试</p>';
+      }
+
+      const selectedIcon = picker.selected ? lib.CATEGORY_ICONS[picker.selected] : null;
+      currentEl.classList.toggle('is-auto', !picker.selected);
+      currentEl.title = picker.selected ? `当前图标：${selectedIcon?.label || picker.selected}` : '当前：自动匹配';
+      currentEl.innerHTML = picker.selected
+        ? `${lib.renderCategoryIconSvg(picker.selected, 'icon-picker-svg')}<span class="icon-picker-current-label">${escapeHtml(shortIconLabel(selectedIcon?.label || picker.selected))}</span>`
+        : `${lib.renderCategoryIconSvg('tag', 'icon-picker-svg')}<span class="icon-picker-current-label">自动匹配</span>`;
+
+      countEl.textContent = `共 ${keys.length} 个图标 · 全部内置离线，不联网`;
+      container.querySelectorAll('.icon-picker-chip').forEach(chip => {
+        chip.classList.toggle('is-active', chip.dataset.group === picker.group);
+      });
+    };
+
+    container.__paint();
+
+    // 打开时把当前已选图标滚到可见位置，避免用户以为没选中
+    if (selected) {
+      grid.querySelector('.icon-picker-item.is-selected')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    if (container.dataset.pickerBound === 'true') return;
+    container.dataset.pickerBound = 'true';
+
+    container.addEventListener('click', event => {
+      const chip = event.target.closest('.icon-picker-chip');
+      if (chip) {
+        container.__picker.group = chip.dataset.group || '';
+        container.__paint();
+        return;
+      }
+      const item = event.target.closest('.icon-picker-item');
+      if (!item) return;
+      const key = item.dataset.iconKey === 'auto' ? '' : item.dataset.iconKey;
+      container.__picker.selected = key;
+      const target = document.getElementById(container.dataset.target || inputId);
+      if (target) target.value = key;
+      container.__paint();
+    });
+
+    container.addEventListener('input', event => {
+      if (!event.target.classList.contains('icon-picker-query')) return;
+      container.__picker.query = event.target.value;
+      container.__paint();
+    });
+  }
+
+  // 供后台其它脚本（如新增书签时快速建分类）复用
+  window.renderCategoryIconPicker = renderCategoryIconPicker;
+
+  // ========== 初始化 ==========
+  function init() {
+    bindTreeEvents();
+    bindForms();
+
+    if (searchInput && searchInput.dataset.bound !== 'true') {
+      searchInput.dataset.bound = 'true';
+      searchInput.addEventListener('input', () => {
+        state.query = searchInput.value;
+        renderTree();
+      });
+    }
+
+    const openAddRoot = () => openAddCategoryModal(0);
+    [addRootBtn, addCategoryBtn].forEach(button => {
+      if (!button || button.dataset.bound === 'true') return;
+      button.dataset.bound = 'true';
+      button.addEventListener('click', openAddRoot);
+    });
+
+    if (expandAllBtn) expandAllBtn.addEventListener('click', () => setAllExpanded(true));
+    if (collapseAllBtn) collapseAllBtn.addEventListener('click', () => setAllExpanded(false));
+  }
+
+  init();
+})();

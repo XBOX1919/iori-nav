@@ -39,6 +39,7 @@ const HTML_FILES = {
   'public/admin/index.html': [
     { file: 'public/css/admin-layout.css', pattern: /\/css\/admin-layout\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/css/admin-forms.css', pattern: /\/css\/admin-forms\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-category-tree.css', pattern: /\/css\/admin-category-tree\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/css/admin-card-options.css', pattern: /\/css\/admin-card-options\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/css/admin-preview-shell.css', pattern: /\/css\/admin-preview-shell\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/css/admin-preview-controls.css', pattern: /\/css\/admin-preview-controls\.css\?v=[a-zA-Z0-9]+/ },
@@ -196,8 +197,10 @@ ${body.trim()}
 
   global.IoriCategoryIcons = {
     CATEGORY_ICONS: CATEGORY_ICONS,
+    CATEGORY_ICON_GROUPS: CATEGORY_ICON_GROUPS,
     ICON_RULES: ICON_RULES,
     normalizeCategoryIcon: normalizeCategoryIcon,
+    searchCategoryIcons: searchCategoryIcons,
     pickCategoryIcon: pickCategoryIcon,
     renderCategoryIconSvg: renderCategoryIconSvg,
   };
