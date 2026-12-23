@@ -312,6 +312,15 @@ export async function onRequest(context) {
     const requestedCategory = categoryMap.get(requestedCatalogId);
     currentCatalogName = requestedCategory.catelog;
     targetCategoryIds.push(requestedCatalogId);
+    // 选中父分类时把子分类的书签一起带出来：块内按子分类标签切换，
+    // 否则「点父分类」只会剩父分类直挂的几本书签，块头的标签行也会消失。
+    if (requestedCategory.children?.length) {
+      const collectIds = (cat) => {
+        targetCategoryIds.push(cat.id);
+        (cat.children || []).forEach(collectIds);
+      };
+      requestedCategory.children.forEach(collectIds);
+    }
   }
 
   const sites = targetCategoryIds.length > 0
