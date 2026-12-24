@@ -128,21 +128,30 @@
       }
     };
 
-    fetch('https://v1.hitokoto.cn', { signal: AbortSignal.timeout(3000) })
-      .then(res => {
-        if (!res.ok) throw new Error(`Hitokoto request failed: ${res.status}`);
-        return res.json();
-      })
-      .then(data => {
-        const hitokoto = document.getElementById('hitokoto_text');
-        if (!hitokoto || !data?.hitokoto) {
-          hideHitokoto();
-          return;
-        }
-        hitokoto.href = data.uuid ? `https://hitokoto.cn/?uuid=${encodeURIComponent(data.uuid)}` : 'https://hitokoto.cn/';
-        hitokoto.innerText = data.hitokoto;
-      })
-      .catch(hideHitokoto);
+    // 一言只是装饰内容：延迟到浏览器空闲时再请求，避免和首屏壁纸/脚本抢网络与主线程；
+    // 请求失败时仍然直接隐藏，不打断页面。requestIdleCallback 不可用时退回异步宏任务。
+    const loadHitokoto = () => {
+      fetch('https://v1.hitokoto.cn', { signal: AbortSignal.timeout(3000) })
+        .then(res => {
+          if (!res.ok) throw new Error(`Hitokoto request failed: ${res.status}`);
+          return res.json();
+        })
+        .then(data => {
+          const hitokoto = document.getElementById('hitokoto_text');
+          if (!hitokoto || !data?.hitokoto) {
+            hideHitokoto();
+            return;
+          }
+          hitokoto.href = data.uuid ? `https://hitokoto.cn/?uuid=${encodeURIComponent(data.uuid)}` : 'https://hitokoto.cn/';
+          hitokoto.innerText = data.hitokoto;
+        })
+        .catch(hideHitokoto);
+    };
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(loadHitokoto, { timeout: 800 });
+    } else {
+      setTimeout(loadHitokoto, 0);
+    }
   }
 
   function initThemeToggle() {

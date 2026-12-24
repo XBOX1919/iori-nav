@@ -5,8 +5,8 @@
  */
 (function (global) {
   const STYLE_DEFAULT_WALLPAPERS = {
-  style1: 'https://img.peapix.com/dc6e559cacb14f9c83b46d5a7f189bab_1920.jpg',
-  style2: 'https://img.peapix.com/1f4688b7a0d64bda9c508f9498b04f49_1920.jpg',
+  style1: '/img/wallpaper-style1.webp',
+  style2: '/img/wallpaper-style2.webp',
   style3: '/img/wallpaper-default.jpg',
   style4: '/img/wallpaper-default.jpg',
 };

@@ -64,6 +64,18 @@ test.describe('首页 SSR', () => {
     expect(asset.headers()['content-security-policy']).toBe("frame-ancestors 'self'");
   });
 
+  test('默认壁纸静态直出且带长缓存与安全头', async ({ request }) => {
+    const res = await request.get('/img/wallpaper-style1.webp');
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('image/webp');
+    expect(res.headers()['cache-control']).toBe('public, max-age=2592000');
+    // /img/* 不走 Functions，安全头仍要由 public/_headers 的 /* 规则补上
+    expect(res.headers()['x-content-type-options']).toBe('nosniff');
+    expect(res.headers()['x-frame-options']).toBe('SAMEORIGIN');
+    expect(res.headers()['content-security-policy']).toBe("frame-ancestors 'self'");
+    expect((await res.body()).length).toBeGreaterThan(0);
+  });
+
   test('首页缓存写入后能命中，且 HIT 路径同样带安全头', async ({ request }) => {
     // 首次请求可能是 MISS 并靠 waitUntil 异步回填，所以轮询等 HIT。
     // 这条用例覆盖「SSR 渲染 → 写 KV → 下次命中」整条链路：单测里的 KV 是

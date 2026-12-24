@@ -558,17 +558,15 @@ export async function onRequest(context) {
   );
   html = html.replace('</body>', '</div></body>');
 
-  // 将 IORI_SITES / IORI_LAYOUT_CONFIG 数据注入到 main.js 之前，使其在 body 底部而非 <head>，加快 FCP
-  // - 字面量匹配：避免未来模板给 <script> 加 defer/type 等属性时正则静默失配
-  // - 函数形式 replacement：规避用户数据中可能含 $&、$1 等被当作 back-reference
-  const mainJsMarker = '<script src="/js/main.js';
-  if (!html.includes(mainJsMarker)) {
-    console.error('Card hydration injection skipped: main.js marker not found in template');
+  // 将 IORI_SITES / IORI_LAYOUT_CONFIG 水合数据注入到 body 末尾：
+  // - 首页脚本已在 head 里以 defer 加载，解析阶段不会被大段内联 JSON 阻塞（利于 FCP）；
+  // - defer 脚本在文档解析完成后才执行，body 末尾的内联脚本一定先于 main.js 执行，数据已就绪；
+  // - 函数形式 replacement：规避用户数据中可能含 $&、$1 等被当作 back-reference。
+  const hydrationScript = `<script>window.IORI_SITES=${safeSitesJson};window.IORI_GROUPS=${groupsJson};window.IORI_CATEGORY_PARENTS=${categoryParentsJson};window.IORI_CARD_CONFIGS=${safeCardConfigsJson};window.IORI_LAYOUT_CONFIG=${safeLayoutConfigJson};</script>`;
+  if (!html.includes('</body>')) {
+    console.error('Card hydration injection skipped: </body> marker not found in template');
   } else {
-    html = html.replace(
-      mainJsMarker,
-      () => `<script>window.IORI_SITES=${safeSitesJson};window.IORI_GROUPS=${groupsJson};window.IORI_CATEGORY_PARENTS=${categoryParentsJson};window.IORI_CARD_CONFIGS=${safeCardConfigsJson};window.IORI_LAYOUT_CONFIG=${safeLayoutConfigJson};</script>\n  ${mainJsMarker}`
-    );
+    html = html.replace('</body>', () => `${hydrationScript}\n</body>`);
   }
 
   // 替换所有模板占位符（单次正则匹配 + 映射表）

@@ -1,10 +1,12 @@
 // functions/lib/wallpaper-defaults.js
 // 各卡片风格的默认壁纸（唯一数据源）
+// 所有默认壁纸都放在本站 public/img 下：不再依赖第三方图床，国内访问更稳、更快，
+// 也能享受静态资源长缓存与 /img/* 绕过 Functions 的直出链路。
 // 前台 public/js/wallpaper-defaults.js 由 scripts/update-versions.js 从此文件同步生成，请勿手改前台副本。
 
 export const STYLE_DEFAULT_WALLPAPERS = {
-  style1: 'https://img.peapix.com/dc6e559cacb14f9c83b46d5a7f189bab_1920.jpg',
-  style2: 'https://img.peapix.com/1f4688b7a0d64bda9c508f9498b04f49_1920.jpg',
+  style1: '/img/wallpaper-style1.webp',
+  style2: '/img/wallpaper-style2.webp',
   style3: '/img/wallpaper-default.jpg',
   style4: '/img/wallpaper-default.jpg',
 };

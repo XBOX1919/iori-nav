@@ -9,6 +9,11 @@
 /favicon.svg
   Cache-Control: public, max-age=31536000, immutable
 
+# 图片资源不走 Functions（见 _routes.json），由边缘静态直出并给浏览器长缓存。
+# 文件名不带内容哈希，所以不用 immutable，保留最长 30 天后自动回源校验。
+/img/*
+  Cache-Control: public, max-age=2592000
+
 # HTML Files - Do not cache (Revalidate)
 # Ensures users always get the latest version references
 /*.html

@@ -7,7 +7,7 @@
 //   - 这里保持无副作用，方便单测直接喂 settings 断言类名
 import { sanitizeUrl } from './utils';
 
-// 背景图地址的白名单：http(s) 绝对地址，或站内根路径（默认壁纸就是 /img/wallpaper-default.jpg）。
+// 背景图地址的白名单：http(s) 绝对地址，或站内根路径（默认壁纸都是 /img/ 下的本站图片）。
 // sanitizeUrl 只放行绝对地址，直接用会把默认壁纸过滤成空、整页退化成纯色底。
 // 这里仍然挡掉 //evil.com（协议相对）与任何带协议的非 http(s) 伪协议。
 export function sanitizeBackgroundUrl(url) {

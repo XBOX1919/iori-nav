@@ -28,6 +28,13 @@
     }
   </script>
   <link rel="stylesheet" href="/css/tailwind.min.css?v=630f8f19">
+  <!-- defer：放到 head 让下载与 HTML 解析并行；执行顺序与在 body 底部时一致（水合数据由 SSR 注入到 body 末尾） -->
+  <script defer src="/js/home-ui.js?v=a53aa804"></script>
+  <script defer src="/js/home-cards.js?v=9916d1fb"></script>
+  <script defer src="/js/home-submit.js?v=5457a66d"></script>
+  <script defer src="/js/home-search.js?v=4e813200"></script>
+  <script defer src="/js/home-category-nav.js?v=9e465f72"></script>
+  <script defer src="/js/main.js?v=193ce81f"></script>
 </head>
 <body class="bg-secondary-50 font-sans text-gray-800">
   <!-- SVG sprite: 高频复用图标在此定义一次，卡片等处通过 <use href="#icon-xxx"/> 引用 -->
@@ -201,12 +208,5 @@
       </div>
     </div>
   </div>
-  
-  <script src="/js/home-ui.js?v=82767968"></script>
-  <script src="/js/home-cards.js?v=9916d1fb"></script>
-  <script src="/js/home-submit.js?v=5457a66d"></script>
-  <script src="/js/home-search.js?v=4e813200"></script>
-  <script src="/js/home-category-nav.js?v=9e465f72"></script>
-  <script src="/js/main.js?v=193ce81f"></script>
 </body>
 </html>

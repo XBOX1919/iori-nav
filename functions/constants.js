@@ -25,9 +25,9 @@ export const SCHEMA_VERSION = 'v15';
 export const PREVIOUS_SCHEMA_VERSION = 'v14';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
-// v66：四列手机卡片收紧分组块留白与图标尺寸（CSS 变了，缓存里的 HTML 还带着旧 ?v= 哈希），
-//      首页缓存必须整体作废，否则老访客要等缓存过期才看到修好的排版。
-export const HOME_CACHE_VERSION = 'v66';
+// v67：默认壁纸改为自托管 WebP、脚本移到 head+defer、水合数据固定注入 body 末尾（SSR 输出变了），
+//      旧缓存里的首页仍引用第三方壁纸和老脚本位置，必须整版作废。
+export const HOME_CACHE_VERSION = 'v67';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //

@@ -82,12 +82,28 @@ test('home uses style default wallpaper when custom wallpaper is empty', async (
     { key: 'layout_custom_wallpaper', value: 'https://example.com/custom-bg.jpg' },
   ]);
 
-  assert.match(style1Html, /src="https:\/\/img\.peapix\.com\/dc6e559cacb14f9c83b46d5a7f189bab_1920\.jpg"/);
-  assert.match(style2Html, /src="https:\/\/img\.peapix\.com\/1f4688b7a0d64bda9c508f9498b04f49_1920\.jpg"/);
+  assert.match(style1Html, /src="\/img\/wallpaper-style1\.webp"/);
+  assert.match(style2Html, /src="\/img\/wallpaper-style2\.webp"/);
   assert.match(style3Html, /src="\/img\/wallpaper-default\.jpg"/);
   assert.match(style3Html, /custom-wallpaper/);
   assert.match(customHtml, /src="https:\/\/example\.com\/custom-bg\.jpg"/);
   assert.doesNotMatch(customHtml, /\/img\/wallpaper-default\.jpg/);
+});
+
+test('home scripts are deferred in head and hydration data stays at body end', async () => {
+  const html = await renderHome();
+  const headEnd = html.indexOf('</head>');
+  const bodyEnd = html.indexOf('</body>');
+  const mainScriptIndex = html.indexOf('/js/main.js');
+  const hydrationIndex = html.indexOf('window.IORI_SITES=');
+
+  assert.ok(headEnd > -1 && bodyEnd > -1);
+  assert.ok(mainScriptIndex > -1 && mainScriptIndex < headEnd, 'main.js 应在 head 中提前下载');
+  assert.match(html, /<script defer src="\/js\/main\.js\?v=[a-z0-9]+"><\/script>/);
+  assert.ok(hydrationIndex > headEnd, '水合数据应留在 body 末尾而不是 head');
+  assert.ok(hydrationIndex < bodyEnd);
+  // defer 脚本在解析完成后执行，body 末尾的内联水合数据一定先于 main.js 执行
+  assert.ok(mainScriptIndex < hydrationIndex);
 });
 
 test('home wallpaper blur depends only on intensity and defaults to off', async () => {

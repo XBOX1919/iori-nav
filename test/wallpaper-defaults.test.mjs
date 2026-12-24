@@ -18,6 +18,12 @@ test('style default wallpapers are distinct per card style', () => {
   assert.notEqual(STYLE_DEFAULT_WALLPAPERS.style1, STYLE_DEFAULT_WALLPAPERS.style3);
 });
 
+test('default wallpapers are self-hosted under /img to avoid third-party dependencies', () => {
+  for (const [style, url] of Object.entries(STYLE_DEFAULT_WALLPAPERS)) {
+    assert.match(url, /^\/img\/[\w.-]+$/, `${style} 应使用本站静态图片`);
+  }
+});
+
 test('resolveWallpaperUrl prefers custom wallpaper over style default', () => {
   assert.equal(resolveWallpaperUrl('https://example.com/a.jpg', 'style3'), 'https://example.com/a.jpg');
   assert.equal(resolveWallpaperUrl('', 'style2'), STYLE_DEFAULT_WALLPAPERS.style2);
