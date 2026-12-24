@@ -7,6 +7,9 @@
 ## [未发布]
 
 ### 性能
+- 样式表压缩：新增 `scripts/build-css.js`（基于 `lightningcss`，只压缩不降级语法），把 `public/css/*.css`（`tailwind.css` 除外）生成同名 `*.min.css`，首页 / 后台 / 登录页改为只引用压缩产物；`style.css` 79.7 KB → 55.3 KB，后台 12 个样式 142.6 KB → 约 101 KB（未计 gzip），源文件保持可读、单测仍读源文件断言规则；`npm run check` 增加 `check:css` 校验产物与源文件同步
+- 后台按需加载：`public/admin/index.html` 首屏只执行 9 个核心脚本（约 50 KB），设置弹窗整套（17 个脚本约 150 KB）、分类管理（含图标库约 68 KB）、关系图谱（约 33 KB）、链接体检（17 KB）、待审核（11 KB）、批量管理（16 KB）、导入导出（18 KB）改为 `data-lazy-bundle` 声明 + `public/js/admin-lazy.js`（点击设置 / 批量 / 导入导出时装载并自动重放首次点击）与 `admin-tabs.js`（切页签时装载），同批脚本并行下载、按原顺序执行；首次打开后台的脚本体积从约 388 KB 降到约 50 KB
+- 匿名首页新增 30 秒边缘缓存（Workers Cache API，`HOME_EDGE_CACHE_TTL = 30`）：同一机房内重复匿名访问直接返回缓存 HTML，不再读 KV / D1，KV 或 D1 出错时这部分访问照样能打开。后台写入时 `markHomeCacheDirty` / `clearHomeCache` 会立即删除本机房边缘缓存，其它机房最长滞后 30 秒；只缓存不含 `admin_session` cookie 的匿名 public 首页。注意它只省 D1/KV 读取，Worker 调用次数不变
 - 首页按分类分组渲染卡片时，首屏图片优先级改为**跨分组累计**：只有整页前 8 张卡片图标使用 `fetchpriority="high"`，其余（包括后面所有分类）一律 `loading="lazy"`。此前每组都从第 1 张重新计数，分类一多就等于给几十张图片同时标了高优先级，和壁纸抢首屏带宽；前端重渲染本来就是按整页序号算的，这次 SSR 与服务端规则对齐
 - 首页匿名访问的书签查询去掉带参数的 `(is_private = 0 OR ? = 1)` 写法，改为写死 `is_private = 0`，让 SQLite 直接走 `(is_private, sort_order)` 联合索引完成过滤与排序；管理员登录后的全量查询保持原语义。NULL 隐私值在两种写法里都不算公开，行为不变
 - `/api/icon` 图标抓取改为**分轮并发竞速**：目标站自身图标（1.5s 预算）→ 公共图标源（1.5s）→ 解析首页 HTML 找 `<link rel="icon">`（1s）→ 下载发现的图标。同一轮谁先返回合法图片就用谁，并立即取消其余请求；原来 7 个候选串行重试，一个慢站就能耗掉大部分 4.5s 预算，首访卡片图标要等很久或直接落到字母图
@@ -28,6 +31,8 @@
 - `wrangler.example.toml` 的 `ICON_API` 改为注释占位：代码默认走自建代理 `/api/icon?url=`，模板里再指第三方会让本地开发和线上图标来源不一致
 
 ### 工程
+- 新增 devDependency `lightningcss` 与构建脚本 `scripts/build-css.js`（`--check` 校验产物是否最新）；`npm run build:css` 与 `predev` 会顺带生成全部 `*.min.css`；`scripts/update-versions.js` 的映射与 `test/update-staged-versions.test.mjs` 夹具同步改为 `.min.css`
+- e2e 补齐：`home.spec.mjs` 缓存命中用例接受 `HIT` / `EDGE-HIT` 并断言浏览器缓存头仍是 `public, max-age=0, must-revalidate`；`admin.spec.mjs` 新增「按需加载的后台弹窗与页签都能正常打开，首屏不加载它们」覆盖设置弹窗、分类、批量、体检、图谱与首屏脚本清单
 - 新增 ESLint 扁平配置（`eslint.config.mjs`）与 `npm run lint`，并接入 `npm run check` 与 CI：拦住未定义变量、重复键、不可达代码这类真问题，格式类规则不启用
 - `test/update-staged-versions.test.mjs` 改为跨平台解析 `git` / POSIX shell：Windows 上自动找 Git for Windows 的 `git.exe` / `bash.exe`，找不到时整组 `t.skip` 并打印原因（原来 13 个用例在 Windows 上必红，`npm run check` 形同失效）
 - 依赖漏洞修复：`npm audit` 由 6 条（4 high）降到 0，全部为 dev 传递依赖

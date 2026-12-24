@@ -37,7 +37,7 @@ iori-nav/
 | 想改什么 | 从这里下手 | 连带要改 / 注意 |
 | :--- | :--- | :--- |
 | 首页长相、卡片布局 | `functions/index.js`（只做编排）+ `functions/lib/home-layout.js`（主题/列数/风格类名）、`home-rail.js`（左侧栏）、`home-categories.js`（分类树/计数）、`card-model.js`、`card-renderer.js` | 改完必须升 `HOME_CACHE_VERSION`，否则线上还是旧页面 |
-| 后台某个页签 | `public/admin/index.html`（结构）+ `public/js/admin-*.js`（逻辑） | 改完跑 `node scripts/update-versions.js` |
+| 后台某个页签 | `public/admin/index.html`（结构）+ `public/js/admin-*.js`（逻辑） | 改完跑 `node scripts/update-versions.js`；非首屏脚本按 `data-lazy-bundle` 挂到 `admin-lazy.js` / `admin-tabs.js` 的按需加载里 |
 | 分类增删改 / 多分类 | `functions/api/categories/*`、`functions/lib/category-write.js`、`functions/lib/site-categories.js` | 主分类仍存在 `sites.catelog_id`，附加分类在 `site_categories` 表 |
 | 链接体检 / 死链标红 | `functions/api/health/*`、`functions/lib/link-health.js`、`public/js/admin-health.js` | 死链判定在 `link-health.classifyStatus`；卡片红标由 `/api/config` 的 `is_dead` 驱动 |
 | 标签（内部标记） | `functions/lib/site-tags.js` | 只服务「死链 / 忽略体检」两个系统标记，**前端不再有标签管理界面** |
@@ -45,15 +45,20 @@ iori-nav/
 | 浏览器扩展同步 | `functions/api/sync/*`、`functions/lib/bookmark-sync-*.js` | 授权码鉴权在 `bookmark-sync-auth.js`，删除保护在 `bookmark-sync-delete-guard.js` |
 | 设置项 / 主题 | `functions/api/settings.js`、`functions/lib/settings-parser.js`、`public/js/admin-settings-*.js` | 新增设置项要同时补默认值与后台表单 |
 | 数据表结构 | `functions/lib/schema-migration.js` + `functions/constants.js` 的 `SCHEMA_VERSION` | 必须递增版本号，旧库才会自动补列 |
-| 缓存 / 失效策略 | `functions/_middleware.js`、`functions/constants.js` | 首页 KV 缓存键带版本号与代次（generation） |
+| 缓存 / 失效策略 | `functions/_middleware.js`、`functions/constants.js` | 首页三层：KV HTML（键带版本号与 D1 generation）+ 兜底快照 + 匿名 30 秒边缘缓存（`HOME_EDGE_CACHE_TTL`，Workers Cache API）；写入时 `markHomeCacheDirty` 会同步轮换 generation、打 dirty 标记并删除本机房边缘缓存 |
 
 ### 交付前自检（每次改代码都跑）
 
 ```bash
-npm run check                 # ESLint + 语法 + 扩展一致性 + 资源版本号一致性 + 全部单测
+npm run check                 # ESLint + 语法 + CSS 产物 + 扩展一致性 + 资源版本号一致性 + 全部单测
 npm run lint                  # 只跑 ESLint（拦截未定义变量、重复键等真问题，不查格式）
+node scripts/build-css.js     # 改过 public/css/*.css（tailwind.css 除外）必跑：生成同名 *.min.css
 node scripts/update-versions.js   # 改过 public/js|css 必跑
 ```
+
+> 页面只引用压缩后的 `*.min.css`（`style.min.css`、`admin-*.min.css`、`login.min.css`）；源文件保持可读，单测仍读源文件断言规则。`npm run check` 里的 `check:css` 会校验压缩产物是否最新。改过 `public/css/*.css` 后先跑 `node scripts/build-css.js`，再跑 `node scripts/update-versions.js`。
+
+> 后台脚本按需加载：`public/admin/index.html` 里只有首屏必需的脚本是普通 `<script src>`；设置弹窗、分类、待审核、体检、图谱、批量管理、导入导出用 `<script type="text/plain" data-lazy-bundle="…" data-src="/js/xxx.js?v=…">` 声明（仍能被 `update-versions.js` 扫到），由 `public/js/admin-lazy.js`（点击触发）和 `public/js/admin-tabs.js`（页签触发）调用 `AdminLazy.ensure(bundle)` 按顺序加载。新增后台脚本时挂到对应 bundle，并在 `scripts/update-versions.js` 登记。
 
 > Windows 上跑 `test/update-staged-versions.test.mjs` 需要 Git for Windows（提供 `git.exe` 与 `bash.exe`）。找不到时该组用例会 `t.skip` 并打印原因，不会整片标红。
 
@@ -71,7 +76,7 @@ node scripts/update-versions.js   # 改过 public/js|css 必跑
 # 安装依赖
 npm install
 
-# 构建 CSS（Tailwind）
+# 构建 CSS（Tailwind + 压缩全部 *.min.css + 扩展打包）
 npm run build:css
 
 # 启动本地开发服务器
@@ -238,7 +243,7 @@ function showToast(message) {
 ## 注意事项
 
 1. **静态资源目录**: 主要编辑 `public/` 下的文件
-2. **CSS 需构建**: 修改 `public/css/tailwind.css` 后执行 `npm run build:css`
+2. **CSS 需构建**: 修改 `public/css/*.css` 后执行 `node scripts/build-css.js`（或 `npm run build:css`，会一并重编 Tailwind 与扩展包）
 3. **SSR 渲染**: 首页通过 `functions/index.js` 服务端渲染，使用 `{{PLACEHOLDER}}` 模板替换
 4. **中文支持**: 注释和用户消息可使用中文
 

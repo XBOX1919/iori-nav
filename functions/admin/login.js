@@ -76,7 +76,7 @@ function renderLoginPage(message = '', env = {}, status = 200, extraHeaders = {}
   <title>管理员登录 · ${siteName}</title>
   <meta name="theme-color" content="#f6f4fb">
   <link rel="icon" href="/favicon.svg?v=148aafdf" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/login.css?v=5a8cff09">
+  <link rel="stylesheet" href="/css/login.min.css?v=f1438c8c">
   <script src="/js/login.js?v=72d49e8f" defer></script>
   ${turnstileScript}
 </head>

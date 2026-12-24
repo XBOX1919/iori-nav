@@ -72,10 +72,10 @@ function hookTest(name, fn) {
 
 const ROOT_DIR = fileURLToPath(new URL('../', import.meta.url));
 const LOGIN_FILE = 'functions/admin/login.js';
-const CSS_FILE = 'public/css/login.css';
+const CSS_FILE = 'public/css/login.min.css';
 const ORIGINAL_CSS = 'body { color: purple; }\n';
 const hash = content => crypto.createHash('md5').update(content).digest('hex').slice(0, 8);
-const originalUrl = `/css/login.css?v=${hash(ORIGINAL_CSS)}`;
+const originalUrl = `/css/login.min.css?v=${hash(ORIGINAL_CSS)}`;
 const originalLogin = `const maxAttempts = 5;\nconst title = 'login';\nconst css = '${originalUrl}';\n`;
 
 function createRepo(t) {
@@ -92,10 +92,10 @@ function createRepo(t) {
   }
   write(LOGIN_FILE, originalLogin);
   write(CSS_FILE, ORIGINAL_CSS);
-  write('public/css/style.css', ORIGINAL_CSS);
-  write('public/css/admin-layout.css', ORIGINAL_CSS);
-  write('public/index.html', `<link href="/css/style.css?v=${hash(ORIGINAL_CSS)}">\n`);
-  write('public/admin/index.html', `<link href="/css/admin-layout.css?v=${hash(ORIGINAL_CSS)}">\n`);
+  write('public/css/style.min.css', ORIGINAL_CSS);
+  write('public/css/admin-layout.min.css', ORIGINAL_CSS);
+  write('public/index.html', `<link href="/css/style.min.css?v=${hash(ORIGINAL_CSS)}">\n`);
+  write('public/admin/index.html', `<link href="/css/admin-layout.min.css?v=${hash(ORIGINAL_CSS)}">\n`);
   write('notes.txt', 'original\n');
 
   const git = (...args) => execFileSync(GIT, args, {
@@ -145,7 +145,7 @@ hookTest('version hashes use staged CSS and preserve unstaged login logic', t =>
   const stagedCss = 'body { color: green; }\n';
   const workingCss = 'body { color: orange; }\n';
   const workingLogin = originalLogin.replace('maxAttempts = 5', 'maxAttempts = 6');
-  const newUrl = `/css/login.css?v=${hash(stagedCss)}`;
+  const newUrl = `/css/login.min.css?v=${hash(stagedCss)}`;
   repo.write(CSS_FILE, stagedCss);
   repo.git('add', CSS_FILE);
   repo.write(CSS_FILE, workingCss);
@@ -164,7 +164,7 @@ hookTest('partially staged login changes remain separate from working-tree chang
   const stagedLogin = originalLogin.replace('maxAttempts = 5', 'maxAttempts = 6');
   const workingLogin = stagedLogin.replace("title = 'login'", "title = 'unfinished'");
   const stagedCss = 'body { color: green; }\n';
-  const newUrl = `/css/login.css?v=${hash(stagedCss)}`;
+  const newUrl = `/css/login.min.css?v=${hash(stagedCss)}`;
   repo.write(LOGIN_FILE, stagedLogin);
   repo.write(CSS_FILE, stagedCss);
   repo.git('add', LOGIN_FILE, CSS_FILE);
@@ -180,8 +180,8 @@ hookTest('home and admin template edits are not staged alongside version updates
   const repo = createRepo(t);
   const newCss = 'body { color: green; }\n';
   const templates = [
-    ['public/index.html', 'public/css/style.css'],
-    ['public/admin/index.html', 'public/css/admin-layout.css'],
+    ['public/index.html', 'public/css/style.min.css'],
+    ['public/admin/index.html', 'public/css/admin-layout.min.css'],
   ];
   const originals = new Map(templates.map(([file]) => [file, repo.read(file)]));
   for (const [file, asset] of templates) {
@@ -211,7 +211,7 @@ hookTest('work-tree resource references edited by the user are preserved', t => 
   repo.hook();
 
   assert.equal(repo.read(LOGIN_FILE), workingLogin);
-  assert.equal(repo.staged(LOGIN_FILE), originalLogin.replace(originalUrl, `/css/login.css?v=${hash(stagedCss)}`));
+  assert.equal(repo.staged(LOGIN_FILE), originalLogin.replace(originalUrl, `/css/login.min.css?v=${hash(stagedCss)}`));
 });
 
 hookTest('staged deletions are not re-added and work-tree deletions are not restored', t => {
@@ -242,7 +242,7 @@ hookTest('hooks honor an alternate Git index without updating the main index', t
 
   assert.equal(repo.staged(LOGIN_FILE), originalLogin);
   const stagedLogin = execFileSync(GIT, ['show', `:${LOGIN_FILE}`], { cwd: repo.rootDir, env, encoding: 'utf8' });
-  assert.equal(stagedLogin, originalLogin.replace(originalUrl, `/css/login.css?v=${hash(newCss)}`));
+  assert.equal(stagedLogin, originalLogin.replace(originalUrl, `/css/login.min.css?v=${hash(newCss)}`));
 });
 
 hookTest('normal version updates still use working-tree assets and leave the index alone', t => {
@@ -259,13 +259,13 @@ hookTest('normal version updates still use working-tree assets and leave the ind
   });
 
   assert.equal(repo.staged(LOGIN_FILE), originalLogin);
-  assert.equal(repo.read(LOGIN_FILE), originalLogin.replace(originalUrl, `/css/login.css?v=${hash(newCss)}`));
+  assert.equal(repo.read(LOGIN_FILE), originalLogin.replace(originalUrl, `/css/login.min.css?v=${hash(newCss)}`));
 });
 
 hookTest('real partial CSS commits leave the final index and work tree clean', t => {
   const repo = createRepo(t);
   const newCss = 'body { color: green; }\n';
-  const updatedLogin = originalLogin.replace(originalUrl, `/css/login.css?v=${hash(newCss)}`);
+  const updatedLogin = originalLogin.replace(originalUrl, `/css/login.min.css?v=${hash(newCss)}`);
   repo.write(CSS_FILE, newCss);
 
   repo.git('commit', '--only', '-qm', '更新登录样式', '--', CSS_FILE);
@@ -278,7 +278,7 @@ hookTest('real partial CSS commits leave the final index and work tree clean', t
   const amendedCss = 'body { color: blue; }\n';
   repo.write(CSS_FILE, amendedCss);
   repo.git('commit', '--amend', '--only', '--no-edit', '--', CSS_FILE);
-  assert.equal(repo.staged(LOGIN_FILE), originalLogin.replace(originalUrl, `/css/login.css?v=${hash(amendedCss)}`));
+  assert.equal(repo.staged(LOGIN_FILE), originalLogin.replace(originalUrl, `/css/login.min.css?v=${hash(amendedCss)}`));
   assert.equal(repo.git('status', '--porcelain'), '');
 });
 
@@ -287,7 +287,7 @@ hookTest('real partial commits preserve other staged and unstaged business chang
   const stagedLogin = originalLogin.replace('maxAttempts = 5', 'maxAttempts = 6');
   const workingLogin = stagedLogin.replace("title = 'login'", "title = 'unfinished'");
   const newCss = 'body { color: green; }\n';
-  const newUrl = `/css/login.css?v=${hash(newCss)}`;
+  const newUrl = `/css/login.min.css?v=${hash(newCss)}`;
   repo.write(LOGIN_FILE, stagedLogin);
   repo.write('notes.txt', 'pending note\n');
   repo.git('add', LOGIN_FILE, 'notes.txt');
@@ -303,7 +303,7 @@ hookTest('real partial commits preserve other staged and unstaged business chang
   assert.equal(repo.staged('notes.txt'), 'pending note\n');
   // 实际暂存修改仍只有业务逻辑，版本号没有反向修改。
   const stagedChanges = repo.git('diff', '--cached', '--unified=0', '--', LOGIN_FILE);
-  assert.equal(stagedChanges.includes('/css/login.css?v='), false);
+  assert.equal(stagedChanges.includes('/css/login.min.css?v='), false);
 });
 
 hookTest('post-commit does not update unrelated pending asset references', t => {
@@ -336,7 +336,7 @@ hookTest('real partial commits with a custom index reconcile that index only', t
   });
 
   const customLogin = execFileSync(GIT, ['show', `:${LOGIN_FILE}`], { cwd: repo.rootDir, env, encoding: 'utf8' });
-  assert.equal(customLogin, originalLogin.replace(originalUrl, `/css/login.css?v=${hash(newCss)}`));
+  assert.equal(customLogin, originalLogin.replace(originalUrl, `/css/login.min.css?v=${hash(newCss)}`));
   assert.equal(repo.staged(LOGIN_FILE), originalLogin);
   assert.equal(repo.staged(CSS_FILE), ORIGINAL_CSS);
 });

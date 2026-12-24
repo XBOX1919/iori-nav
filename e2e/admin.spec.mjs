@@ -59,4 +59,56 @@ test.describe('后台管理', () => {
     // 退出后回到登录页
     await logout(page);
   });
+
+  test('按需加载的后台弹窗与页签都能正常打开，首屏不加载它们', async ({ page }) => {
+    test.skip(!USER || !PASS, '缺少 E2E_ADMIN_USER / E2E_ADMIN_PASS，跳过需要凭据的用例');
+
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+
+    await submitLogin(page, PASS);
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.locator('#addBookmarkBtn')).toBeVisible();
+    // 页面内容先于底部脚本可见，等全部核心脚本执行完（按需加载器、页签切换已就绪）再交互
+    await page.waitForLoadState('load');
+    await page.waitForFunction(() => typeof window.AdminLazy === 'object' && typeof window.AdminTabs === 'object');
+
+    // 首屏只执行核心脚本：设置 / 图谱 / 体检等按需脚本此时不应被加载
+    const initialScripts = await page.evaluate(() =>
+      Array.from(document.scripts).map(script => script.getAttribute('src') || '')
+    );
+    expect(initialScripts.some(src => src.includes('/js/admin-settings.js'))).toBe(false);
+    expect(initialScripts.some(src => src.includes('/js/admin-graph.js'))).toBe(false);
+    expect(initialScripts.some(src => src.includes('/js/admin-health.js'))).toBe(false);
+
+    // 设置弹窗：第一次点击触发整套设置脚本加载并打开弹窗
+    await page.click('#settingsBtn');
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    await expect(page.locator('#saveSettingsBtn')).toBeVisible();
+    await page.click('#cancelSettingsBtn');
+    await expect(page.locator('#settingsModal')).toBeHidden();
+
+    // 分类列表页签：加载分类脚本，全局 fetchCategories 就绪且分类树不再是加载中
+    await page.click('.tab-button[data-tab="categories"]');
+    await page.waitForFunction(() => typeof window.fetchCategories === 'function');
+    await expect(page.locator('#categoryTree')).toBeVisible();
+    await expect(page.locator('#categoryTree')).not.toContainText('加载中');
+
+    // 批量管理弹窗
+    await page.click('.tab-button[data-tab="config"]');
+    await page.click('#batchBtn');
+    await expect(page.locator('#batchModal')).toBeVisible();
+    await page.click('#closeBatchModal');
+    await expect(page.locator('#batchModal')).toBeHidden();
+
+    // 链接体检页签：脚本按需加载并渲染面板
+    await page.click('.tab-button[data-tab="health"]');
+    await expect(page.locator('#healthPanelRoot')).not.toBeEmpty();
+
+    // 关系图谱页签：引擎与图谱脚本按需加载
+    await page.click('.tab-button[data-tab="graph"]');
+    await page.waitForFunction(() => typeof window.AdminGraph === 'object');
+
+    expect(pageErrors).toEqual([]);
+  });
 });

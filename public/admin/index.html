@@ -6,19 +6,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>书签管理页面</title>
   <link rel="icon" href="/favicon.svg?v=148aafdf" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/admin-layout.css?v=42e6c65a" />
-  <link rel="stylesheet" href="/css/admin-forms.css?v=28087280" />
-  <link rel="stylesheet" href="/css/admin-category-tree.css?v=21875e99" />
-  <link rel="stylesheet" href="/css/admin-card-options.css?v=5cf7b69d" />
-  <link rel="stylesheet" href="/css/admin-preview-shell.css?v=d888668e" />
-  <link rel="stylesheet" href="/css/admin-preview-controls.css?v=5e3a81c7" />
-  <link rel="stylesheet" href="/css/admin-preview-cards.css?v=fea8e633" />
-  <link rel="stylesheet" href="/css/admin-settings-modal.css?v=aa21a839" />
-  <link rel="stylesheet" href="/css/admin-card-preview.css?v=68e78915" />
-  <link rel="stylesheet" href="/css/admin-feedback.css?v=15b4dada" />
-  <link rel="stylesheet" href="/css/admin-dropdown.css?v=9efddb85" />
+  <link rel="stylesheet" href="/css/admin-layout.min.css?v=cd0d102f" />
+  <link rel="stylesheet" href="/css/admin-forms.min.css?v=2a8237aa" />
+  <link rel="stylesheet" href="/css/admin-category-tree.min.css?v=baad51d4" />
+  <link rel="stylesheet" href="/css/admin-card-options.min.css?v=4c082683" />
+  <link rel="stylesheet" href="/css/admin-preview-shell.min.css?v=a91d0e92" />
+  <link rel="stylesheet" href="/css/admin-preview-controls.min.css?v=0a5f8898" />
+  <link rel="stylesheet" href="/css/admin-preview-cards.min.css?v=230be56b" />
+  <link rel="stylesheet" href="/css/admin-settings-modal.min.css?v=8f6a7cfd" />
+  <link rel="stylesheet" href="/css/admin-card-preview.min.css?v=109a4217" />
+  <link rel="stylesheet" href="/css/admin-feedback.min.css?v=361d7a7b" />
+  <link rel="stylesheet" href="/css/admin-dropdown.min.css?v=a9fc3455" />
   <link rel="stylesheet" href="/css/tailwind.min.css?v=630f8f19">
-  <link rel="stylesheet" href="/css/admin-graph.css?v=06182517" />
+  <link rel="stylesheet" href="/css/admin-graph.min.css?v=86f40631" />
 </head>
 
 <body>
@@ -1854,39 +1854,44 @@
     </div>
   </div>
 
+  <!-- 首屏必需：解析完立即执行 -->
+  <script src="/js/admin-lazy.js?v=51457d65"></script>
   <script src="/js/admin-shared.js?v=aeec8369"></script>
   <script src="/js/admin-category-chips.js?v=2d3909d5"></script>
   <script src="/js/admin-cache.js?v=8e31ef55"></script>
   <script src="/js/admin-bookmark-list.js?v=e32261c0"></script>
-  <script src="/js/admin-pending.js?v=6873bde3"></script>
-  <script src="/js/home-graph-engine.js?v=805c7dfa"></script>
-  <script src="/js/admin-graph.js?v=d130034e"></script>
-  <script src="/js/admin-tabs.js?v=4afc6ef0"></script>
+  <script src="/js/admin-tabs.js?v=b7d05248"></script>
   <script src="/js/admin-bookmark-privacy.js?v=306f5fdb"></script>
   <script src="/js/admin.js?v=39f7ce60"></script>
-  <script src="/js/category-icons.js?v=54585aac"></script>
-  <script src="/js/admin-categories.js?v=6e18dec6"></script>
   <script src="/js/admin-bookmarks.js?v=514d7af6"></script>
-  <script src="/js/admin-batch.js?v=db576dfe"></script>
-  <script src="/js/admin-health.js?v=d80593e0"></script>
-  <script src="/js/wallpaper-defaults.js?v=6492654b"></script>
-  <script src="/js/admin-settings-defaults.js?v=79532fbb"></script>
-  <script src="/js/admin-settings-form.js?v=440fcf43"></script>
-  <script src="/js/admin-settings-core.js?v=789e4cff"></script>
-  <script src="/js/admin-settings-preview-shared.js?v=3d0c2bf4"></script>
-  <script src="/js/admin-settings-preview-data.js?v=3eddb596"></script>
-  <script src="/js/admin-settings-preview-nav.js?v=bb83f239"></script>
-  <script src="/js/admin-settings-preview-animation.js?v=caa22fec"></script>
-  <script src="/js/admin-settings-preview-render.js?v=1b11efd8"></script>
-  <script src="/js/admin-settings-preview-controls.js?v=a1900d02"></script>
-  <script src="/js/admin-settings-preview.js?v=909bf2a1"></script>
-  <script src="/js/admin-settings-wallpaper.js?v=948f7d65"></script>
-  <script src="/js/admin-settings-ai.js?v=e3dc6717"></script>
-  <script src="/js/admin-settings-backup-ui.js?v=68eb553d"></script>
-  <script src="/js/admin-settings-backup.js?v=6673ac41"></script>
-  <script src="/js/admin-settings-sync.js?v=f8804fdc"></script>
-  <script src="/js/admin-settings.js?v=636689c0"></script>
-  <script src="/js/admin-import-export.js?v=1765b9cd"></script>
+
+  <!-- 按需加载（type="text/plain" 不执行；data-lazy-bundle 对应 admin-lazy.js / admin-tabs.js 的 ensure()）
+       保持下列顺序即保持模块依赖顺序；?v=hash 仍由 scripts/update-versions.js 自动维护 -->
+  <script type="text/plain" data-lazy-bundle="pending" data-src="/js/admin-pending.js?v=6873bde3"></script>
+  <script type="text/plain" data-lazy-bundle="graph" data-src="/js/home-graph-engine.js?v=805c7dfa"></script>
+  <script type="text/plain" data-lazy-bundle="graph" data-src="/js/admin-graph.js?v=d130034e"></script>
+  <script type="text/plain" data-lazy-bundle="categories" data-src="/js/category-icons.js?v=54585aac"></script>
+  <script type="text/plain" data-lazy-bundle="categories" data-src="/js/admin-categories.js?v=6e18dec6"></script>
+  <script type="text/plain" data-lazy-bundle="batch" data-src="/js/admin-batch.js?v=db576dfe"></script>
+  <script type="text/plain" data-lazy-bundle="health" data-src="/js/admin-health.js?v=d80593e0"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/wallpaper-defaults.js?v=6492654b"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-defaults.js?v=79532fbb"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-form.js?v=440fcf43"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-core.js?v=789e4cff"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-preview-shared.js?v=3d0c2bf4"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-preview-data.js?v=3eddb596"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-preview-nav.js?v=bb83f239"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-preview-animation.js?v=caa22fec"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-preview-render.js?v=1b11efd8"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-preview-controls.js?v=a1900d02"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-preview.js?v=909bf2a1"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-wallpaper.js?v=948f7d65"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-ai.js?v=e3dc6717"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-backup-ui.js?v=68eb553d"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-backup.js?v=6673ac41"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings-sync.js?v=f8804fdc"></script>
+  <script type="text/plain" data-lazy-bundle="settings" data-src="/js/admin-settings.js?v=636689c0"></script>
+  <script type="text/plain" data-lazy-bundle="importexport" data-src="/js/admin-import-export.js?v=1765b9cd"></script>
 </body>
 
 </html>

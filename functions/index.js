@@ -1,5 +1,5 @@
 // functions/index.js
-import { isAdminAuthenticated, getHomeCacheKey, getHomeStaleCacheKey, clearHomeCacheDirtyIfValue, markHomeCacheDirty, getHomeCacheDirtyValue, getGraphCacheGeneration, writeHomeCacheIfUnchanged } from './_middleware';
+import { isAdminAuthenticated, getHomeCacheKey, getHomeStaleCacheKey, clearHomeCacheDirtyIfValue, markHomeCacheDirty, getHomeCacheDirtyValue, getGraphCacheGeneration, writeHomeCacheIfUnchanged, readHomeEdgeCache, writeHomeEdgeCache } from './_middleware';
 import { FONT_MAP, HOME_STALE_CACHE_TTL } from './constants';
 import { escapeHTML, sanitizeUrl, getStyleStr, sanitizeStyleColor } from './lib/utils';
 import { getSettingsKeys, parseSettings } from './lib/settings-parser';
@@ -79,10 +79,30 @@ export async function onRequest(context) {
   const hasLegacyStaleCookie = cookies.includes('iori_cache_stale=1');
   const hasPublicStaleCookie = hasLegacyStaleCookie || cookies.includes('iori_cache_public_stale=1');
   const hasPrivateStaleCookie = hasLegacyStaleCookie || cookies.includes('iori_cache_private_stale=1');
+  // 匿名首页边缘缓存（见 _middleware.js readHomeEdgeCache）：只服务没有 admin_session cookie
+  // 的匿名访客；带登录态（哪怕 session 可能已过期）的请求一律现场判断权限与私密内容。
+  const canUseEdgeCache = isHomePage && !isAuthenticated
+    && !cookies.includes('admin_session=')
+    && !hasLegacyStaleCookie && !hasPublicStaleCookie;
   let shouldClearCookie = false;
   let cacheDirty = false;
   let cacheDirtyValue = null;
   let cacheGeneration = null;
+
+  // === 1a. 边缘缓存命中：同一机房 30 秒内的重复匿名访问不再读 KV / D1 ===
+  if (canUseEdgeCache) {
+    const edgeHtml = await readHomeEdgeCache('public');
+    if (edgeHtml) {
+      return new Response(edgeHtml, {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          // 浏览器每次回源校验；30 秒 TTL 只约束 Workers 边缘缓存本身
+          'Cache-Control': 'public, max-age=0, must-revalidate',
+          'X-Cache': 'EDGE-HIT',
+        },
+      });
+    }
+  }
 
   if (isHomePage) {
     if (isAuthenticated && (hasPublicStaleCookie || hasPrivateStaleCookie)) {
@@ -129,6 +149,11 @@ export async function onRequest(context) {
         response.headers.append('Set-Cookie', 'iori_cache_stale=; Path=/; Max-Age=0; SameSite=Lax');
         response.headers.append('Set-Cookie', 'iori_cache_public_stale=; Path=/; Max-Age=0; SameSite=Lax');
         response.headers.append('Set-Cookie', 'iori_cache_private_stale=; Path=/; Max-Age=0; SameSite=Lax');
+      }
+
+      // 匿名 HIT 顺手回填边缘缓存，后续同一机房的访问可以直接走边缘命中
+      if (canUseEdgeCache) {
+        context.waitUntil(writeHomeEdgeCache('public', cachedHtml));
       }
 
       return response;
@@ -651,6 +676,10 @@ export async function onRequest(context) {
           await env.NAV_AUTH.put(getHomeStaleCacheKey(cacheScope), html, {
             expirationTtl: HOME_STALE_CACHE_TTL,
           });
+        }
+        if (wrote && cacheScope === 'public') {
+          // 只有匿名（public）首页进入边缘缓存；写 KV 成功后同步刷新，避免边缘继续回放更旧版本
+          await writeHomeEdgeCache('public', html);
         }
       } catch (e) {
         console.warn('Failed to update home cache:', e);

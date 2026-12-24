@@ -1,4 +1,35 @@
 (function () {
+  let pendingInitialized = false;
+
+  function reportLoadError(error) {
+    console.error('[AdminTabs] 模块加载失败:', error);
+    if (typeof window.showMessage === 'function') {
+      window.showMessage('功能模块加载失败，请刷新页面后重试', 'error');
+    }
+  }
+
+  // 各页签的脚本按需加载（见 admin-lazy.js 与 public/admin/index.html 里的 data-lazy-bundle）。
+  // 分类/待审核/图谱/体检的脚本不在首屏加载，切到对应页签时才拉取并执行各自的初始化。
+  async function activateTabContent(tab) {
+    if (tab === 'categories') {
+      await window.AdminLazy?.ensure?.('categories');
+      window.fetchCategories?.();
+    } else if (tab === 'pending') {
+      await window.AdminLazy?.ensure?.('pending');
+      if (!pendingInitialized) {
+        pendingInitialized = true;
+        window.AdminPending?.init?.();
+      }
+      window.fetchPendingConfigs?.();
+    } else if (tab === 'graph') {
+      await window.AdminLazy?.ensure?.('graph');
+      window.AdminGraph?.load?.(true);
+    } else if (tab === 'health') {
+      await window.AdminLazy?.ensure?.('health');
+      window.AdminHealth?.load?.();
+    }
+  }
+
   function bindTabSwitching() {
     const tabButtons = document.querySelectorAll('.tab-button');
     const tabContents = document.querySelectorAll('.tab-content');
@@ -16,15 +47,7 @@
           }
         });
 
-        if (tab === 'categories') {
-          window.fetchCategories?.();
-        } else if (tab === 'pending') {
-          window.fetchPendingConfigs?.();
-        } else if (tab === 'graph') {
-          window.AdminGraph?.load?.(true);
-        } else if (tab === 'health') {
-          window.AdminHealth?.load?.();
-        }
+        activateTabContent(tab).catch(reportLoadError);
       });
     });
   }

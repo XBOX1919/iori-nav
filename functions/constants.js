@@ -47,6 +47,16 @@ export const HOME_CACHE_TTL = 21600;
 // 7 天足以覆盖免费额度的日/月结算周期，同时限制陈旧内容的最长暴露时间。
 export const HOME_STALE_CACHE_TTL = 604800;
 
+// 匿名首页「边缘缓存」TTL（秒）
+//
+// 在首页 KV 缓存之外再加一层 Workers Cache API（caches.default，按机房存放）：
+// 同一机房内 30 秒内的重复匿名访问直接返回缓存 HTML，不再读 KV / D1，
+// 进一步降低首页抖动面（KV 读失败、D1 抖动都不会影响这部分访问）。
+// 代价是后台修改公开内容后，其它机房最多滞后这么久才看到新页面；
+// 写入请求落在的机房会主动删除缓存，本机房立即生效。
+// 注意：边缘缓存只省 D1/KV 读取，Worker 调用本身照常计费；只缓存匿名（public）页面。
+export const HOME_EDGE_CACHE_TTL = 30;
+
 // 数据库表结构定义
 export const DB_SCHEMA = `
 CREATE TABLE IF NOT EXISTS sites (

@@ -77,8 +77,9 @@ test.describe('首页 SSR', () => {
   });
 
   test('首页缓存写入后能命中，且 HIT 路径同样带安全头', async ({ request }) => {
-    // 首次请求可能是 MISS 并靠 waitUntil 异步回填，所以轮询等 HIT。
-    // 这条用例覆盖「SSR 渲染 → 写 KV → 下次命中」整条链路：单测里的 KV 是
+    // 匿名首页有两层缓存：KV 的 HTML 缓存（X-Cache: HIT）和 30 秒边缘缓存（X-Cache: EDGE-HIT）。
+    // 第二次访问会先命中边缘缓存，所以只要进入任一层缓存就算命中；
+    // 这条用例覆盖「SSR 渲染 → 写缓存 → 下次命中」整条链路：单测里的 KV 是
     // 同步假对象，摸不到 waitUntil 这段回填时序。
     let cacheHeader = null;
     let hitResponse = null;
@@ -86,14 +87,16 @@ test.describe('首页 SSR', () => {
     for (let attempt = 0; attempt < 12; attempt += 1) {
       const res = await request.get('/');
       cacheHeader = res.headers()['x-cache'];
-      if (cacheHeader === 'HIT') {
+      if (cacheHeader === 'HIT' || cacheHeader === 'EDGE-HIT') {
         hitResponse = res;
         break;
       }
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
 
-    expect(cacheHeader, '首页应在若干次请求内命中缓存').toBe('HIT');
+    expect(['HIT', 'EDGE-HIT'], `首页应在若干次请求内命中缓存（实际 X-Cache=${cacheHeader}）`).toContain(cacheHeader);
+    // 命中缓存时浏览器仍每次回源校验，不能把 HTML 长缓存到浏览器
+    expect(hitResponse.headers()['cache-control']).toBe('public, max-age=0, must-revalidate');
     // 命中缓存时响应仍由中间件重包，安全头不能丢
     expect(hitResponse.headers()['content-security-policy']).toBe("frame-ancestors 'self'");
     expect(hitResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');

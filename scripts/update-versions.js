@@ -21,12 +21,12 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 // 需要处理的 HTML 文件及其资源映射
 const HTML_FILES = {
   'functions/admin/login.js': [
-    { file: 'public/css/login.css', pattern: /\/css\/login\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/login.min.css', pattern: /\/css\/login\.min\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/login.js', pattern: /\/js\/login\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/favicon.svg', pattern: /\/favicon\.svg\?v=[a-zA-Z0-9]+/ },
   ],
   'public/index.html': [
-    { file: 'public/css/style.css', pattern: /\/css\/style\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/style.min.css', pattern: /\/css\/style\.min\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/css/tailwind.min.css', pattern: /\/css\/tailwind\.min\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/home-ui.js', pattern: /\/js\/home-ui\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/home-cards.js', pattern: /\/js\/home-cards\.js\?v=[a-zA-Z0-9]+/ },
@@ -37,19 +37,20 @@ const HTML_FILES = {
     { file: 'public/favicon.svg', pattern: /\/favicon\.svg\?v=[a-zA-Z0-9]+/ },
   ],
   'public/admin/index.html': [
-    { file: 'public/css/admin-layout.css', pattern: /\/css\/admin-layout\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-forms.css', pattern: /\/css\/admin-forms\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-category-tree.css', pattern: /\/css\/admin-category-tree\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-card-options.css', pattern: /\/css\/admin-card-options\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-preview-shell.css', pattern: /\/css\/admin-preview-shell\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-preview-controls.css', pattern: /\/css\/admin-preview-controls\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-preview-cards.css', pattern: /\/css\/admin-preview-cards\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-settings-modal.css', pattern: /\/css\/admin-settings-modal\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-card-preview.css', pattern: /\/css\/admin-card-preview\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-feedback.css', pattern: /\/css\/admin-feedback\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-dropdown.css', pattern: /\/css\/admin-dropdown\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-layout.min.css', pattern: /\/css\/admin-layout\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-forms.min.css', pattern: /\/css\/admin-forms\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-category-tree.min.css', pattern: /\/css\/admin-category-tree\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-card-options.min.css', pattern: /\/css\/admin-card-options\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-preview-shell.min.css', pattern: /\/css\/admin-preview-shell\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-preview-controls.min.css', pattern: /\/css\/admin-preview-controls\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-preview-cards.min.css', pattern: /\/css\/admin-preview-cards\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-settings-modal.min.css', pattern: /\/css\/admin-settings-modal\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-card-preview.min.css', pattern: /\/css\/admin-card-preview\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-feedback.min.css', pattern: /\/css\/admin-feedback\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-dropdown.min.css', pattern: /\/css\/admin-dropdown\.min\.css\?v=[a-zA-Z0-9]+/ },
     { file: 'public/css/tailwind.min.css', pattern: /\/css\/tailwind\.min\.css\?v=[a-zA-Z0-9]+/ },
-    { file: 'public/css/admin-graph.css', pattern: /\/css\/admin-graph\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/css/admin-graph.min.css', pattern: /\/css\/admin-graph\.min\.css\?v=[a-zA-Z0-9]+/ },
+    { file: 'public/js/admin-lazy.js', pattern: /\/js\/admin-lazy\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-shared.js', pattern: /\/js\/admin-shared\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-category-chips.js', pattern: /\/js\/admin-category-chips\.js\?v=[a-zA-Z0-9]+/ },
     { file: 'public/js/admin-cache.js', pattern: /\/js\/admin-cache\.js\?v=[a-zA-Z0-9]+/ },
@@ -104,7 +105,7 @@ function getFileHash(filePath) {
 
 /**
  * 从文件路径生成替换字符串
- * 例如: public/css/style.css -> /css/style.css?v=abc12345
+ * 例如: public/css/style.min.css -> /css/style.min.css?v=abc12345
  */
 function buildReplacement(filePath, hash) {
   // 移除 public/ 前缀

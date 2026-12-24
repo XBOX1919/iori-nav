@@ -1,7 +1,7 @@
 // functions/_middleware.js
 
 import { ensureSchemaReady } from './lib/schema-migration';
-import { HOME_CACHE_VERSION, HOME_CACHE_TTL } from './constants';
+import { HOME_CACHE_VERSION, HOME_CACHE_TTL, HOME_EDGE_CACHE_TTL } from './constants';
 import { normalizeSortOrder } from './lib/utils';
 import { getBookmarkSyncClient } from './lib/bookmark-sync-auth';
 import {
@@ -144,6 +144,78 @@ export function getHomeStaleCacheKey(scope) {
   return `home_html_stale_${scope}_${HOME_CACHE_VERSION}`;
 }
 
+// ===== 匿名首页边缘缓存（Workers Cache API） =====
+// 只用固定的内部 URL 作为缓存键，不依赖请求域名，删除时也不用手上拿着原始请求。
+const HOME_EDGE_CACHE_ORIGIN = 'https://home-edge-cache.iori-nav.internal';
+
+export function getHomeEdgeCacheKey(scope = 'public') {
+  return `${HOME_EDGE_CACHE_ORIGIN}/home/${scope}/${HOME_CACHE_VERSION}`;
+}
+
+function getEdgeCache() {
+  try {
+    return typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 读取匿名首页的边缘缓存 HTML；未命中 / 不可用 / 读取出错都返回 null。
+ * 缓存里只放已经去掉登录态的 public 页面。
+ */
+export async function readHomeEdgeCache(scope = 'public') {
+  const cache = getEdgeCache();
+  if (!cache) return null;
+  try {
+    const hit = await cache.match(new Request(getHomeEdgeCacheKey(scope), { method: 'GET' }));
+    if (!hit) return null;
+    return await hit.text();
+  } catch (e) {
+    console.warn('Failed to read home edge cache:', e);
+    return null;
+  }
+}
+
+/**
+ * 写入匿名首页边缘缓存（best-effort，永不上抛）。
+ * 存进 Cache API 的副本用 max-age=TTL 决定存放时长；返回给浏览器时
+ * 由调用方重新设置 `max-age=0, must-revalidate`，让浏览器每次都回源校验。
+ */
+export async function writeHomeEdgeCache(scope, html) {
+  const cache = getEdgeCache();
+  if (!cache || !html) return false;
+  try {
+    const stored = new Response(html, {
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': `public, max-age=${HOME_EDGE_CACHE_TTL}`,
+      },
+    });
+    await cache.put(new Request(getHomeEdgeCacheKey(scope), { method: 'GET' }), stored);
+    return true;
+  } catch (e) {
+    console.warn('Failed to write home edge cache:', e);
+    return false;
+  }
+}
+
+/**
+ * 让边缘缓存立即失效（best-effort，永不上抛）。
+ * 只有 public 页面进边缘缓存，private 范围无需处理；
+ * 其它机房没有跨机房删除能力，最长滞后 HOME_EDGE_CACHE_TTL 秒。
+ */
+export async function deleteHomeEdgeCache(scope = 'all') {
+  if (scope === 'private') return;
+  const cache = getEdgeCache();
+  if (!cache) return;
+  try {
+    await cache.delete(new Request(getHomeEdgeCacheKey('public'), { method: 'GET' }));
+  } catch (e) {
+    console.warn('Failed to delete home edge cache:', e);
+  }
+}
+
 export async function getHomeCacheDirtyValue(env, scope) {
   try {
     return await env.NAV_AUTH.get(getHomeDirtyKey(scope));
@@ -174,6 +246,7 @@ export async function clearHomeCache(env, scope = 'all') {
     }
 
     await Promise.all(keys.map(key => env.NAV_AUTH.delete(key)));
+    await deleteHomeEdgeCache(scope);
   } catch (e) {
     console.error('Failed to clear home cache:', e);
     throw e;
@@ -265,6 +338,9 @@ export async function markHomeCacheDirty(env, scope = 'all') {
       console.error('Failed to clear home cache as fallback:', cacheError);
     }
   }
+
+  // KV 同步完成后，让本机房的匿名首页边缘缓存立即失效（失败不影响主流程）。
+  await deleteHomeEdgeCache(scope);
 }
 
 function getHomeDirtyKeys(scope) {
