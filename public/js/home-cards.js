@@ -59,11 +59,27 @@
     function getSitesForCatalog(catalogId) {
       const allSites = window.IORI_SITES || [];
       if (!catalogId) return allSites;
+      const targetId = String(catalogId);
+      const parents = getParentMap();
+      // 与 SSR 的 collectCategoryAndDescendantIds 保持一致：选中父分类时把子孙分类的书签
+      // 一起带上。否则「父分类下只有子分类书签」时，客户端筛选只匹配精确 id，会误报空状态；
+      // 父分类自己的块头也会丢掉子分类标签。
       return allSites.filter(site => {
         const ids = Array.isArray(site.categoryIds) && site.categoryIds.length > 0
           ? site.categoryIds
           : [site.catelog_id];
-        return ids.some(id => String(id) === String(catalogId));
+        return ids.some(id => {
+          let current = String(id);
+          const seen = new Set();
+          while (current && current !== 'undefined' && !seen.has(current)) {
+            if (current === targetId) return true;
+            seen.add(current);
+            const parent = parents[current];
+            if (!parent || String(parent) === '0') return false;
+            current = String(parent);
+          }
+          return false;
+        });
       });
     }
 

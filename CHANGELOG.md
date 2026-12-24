@@ -16,7 +16,8 @@
 
 ### 变更
 - 首页渲染逻辑拆分：外观（主题/网格列数/风格类名）→ `functions/lib/home-layout.js`，分类树与侧栏计数 → `home-categories.js`，左侧栏与「全部」入口 → `home-rail.js`；`functions/index.js` 只留编排
-- `HOME_CACHE_VERSION` 升至 `v67`（默认壁纸改为自托管 WebP、脚本移到 head+defer、水合数据固定注入 body 末尾；SSR 输出变化，旧缓存整版作废）
+- `HOME_CACHE_VERSION` 升至 `v68`（侧栏私密分类增加带锁徽标，SSR 输出变化）
+- `HOME_CACHE_VERSION` 升至 `v67`（旧记录：默认壁纸改为自托管 WebP、脚本移到 head+defer、水合数据固定注入 body 末尾；SSR 输出变化，旧缓存整版作废）
 - `HOME_CACHE_VERSION` 升至 `v66`（旧记录：SSR 输出结构变化；本次还改了 CSS，缓存 HTML 里带旧资源版本号，必须整版作废）
 - 站点分享卡片改用 1200×630 静态封面 `public/img/og-cover.jpg`，并补 `og:image:type/width/height` 与 `twitter:card=summary_large_image`（原来指向 `favicon.svg`，多数平台不认 SVG）
 - 页脚 GitHub 链接从个人短链改为仓库地址，并补 `rel="noopener noreferrer"`
@@ -35,6 +36,8 @@
 - 端到端测试凭据自动播种：设置 `E2E_ADMIN_USER` / `E2E_ADMIN_PASS` 时，`scripts/run-e2e.mjs` 会在启动本地服务前把它们写进本次持久化目录的本地 KV（`admin_username` / `admin_password`），不再需要手工执行 `wrangler kv key put`；GitHub Actions 的 `e2e` job 每次运行生成一次性随机密码，后台管理、隐私守卫与 Chrome 扩展同步用例在 CI 上也真正执行而不再跳过（整套 73 项）
 
 ### 修复
+- 点击侧栏父分类时，客户端筛选与 SSR 对齐，包含所有子孙分类书签：父分类本身没有直挂书签时不再误报「本分类下暂无书签」，直接展示父分类块和子分类标签（如 AI工具 → AI对话 / 桌面端）供切换；同时修复客户端切换父分类丢子标签的问题
+- 首页侧栏的私密分类（仅登录后可见）右侧徽标改为琥珀色 + 锁图标，并加 `rail-item-private` / `data-private="1"` 标记与深色模式适配，与公开分类明显区分
 - 多分类建表失败后被永久缓存成「已完成」：`ensureSiteCategoryTable` 的 `catch` 里照样把 `ready` 置为 `true`，一次瞬态失败（本地 dev 热重载时 `env.NAV_DB.batch` 短暂不可用即会触发）就让它在这个 isolate 的整条生命周期里不再重试，多分类静默失效、只剩一行容易被忽略的告警。现在失败不缓存、下次请求自动重试、告警只报一次，`batch` 不可用时退化为逐条执行（两条 DDL 幂等，语义等价）
 - 首页四列手机布局：卡片标题被图标挤成省略号。四列时分组块左右留白收窄到 8px、图标从 24px 缩到 20px，320px 屏上标题可用宽度从约 20px 回到 27px 以上；后台预览同步同一套规则，预览与线上不再一个挤没一个正常
 - 首页分组后的死选择器：`style.css` 仍用 `#sitesGrid.grid-cols-*` 匹配列数，但列数和风格类名挂在分组内的 `.sites-grid` 上，四列紧凑规则与 389px 以下的二/三列规则实际一条都没命中

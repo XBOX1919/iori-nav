@@ -2090,6 +2090,17 @@ html.dark .rail-reopen { background: rgba(31, 41, 55, 0.9); border-color: rgba(2
   text-align: center;
 }
 
+/* 私密分类：右侧数量徽标改成琥珀色 + 锁图标，只有登录态能看到该分类 */
+.rail-count-private {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+.rail-lock-icon { width: 11px; height: 11px; flex: 0 0 auto; }
+
 /* 一级分类：加粗、绿色图标底色 —— 与二级有明显区分 */
 .rail-item-root { font-weight: 600; color: #333842; }
 .rail-item-root .rail-icon-box { background: rgba(60, 151, 109, 0.13); color: #2e7755; }
@@ -2102,6 +2113,7 @@ html.dark .rail-reopen { background: rgba(31, 41, 55, 0.9); border-color: rgba(2
 
 .rail-item.active .rail-icon-box { background: #3c976d; color: #fff; }
 .rail-item.active .rail-count { background: rgba(60, 151, 109, 0.18); color: #265c44; }
+.rail-item.active .rail-count-private { background: rgba(245, 158, 11, 0.24); color: #92400e; }
 
 /* 选中的是子分类时，父项也带一点绿色，避免「当前在哪」看不出来 */
 .rail-item.has-active-child { color: #2e7755; }
@@ -2172,6 +2184,8 @@ html.dark .rail-icon-box { background: rgba(255, 255, 255, 0.08); color: #c3cad4
 html.dark .rail-item-root { color: #e5e7eb; }
 html.dark .rail-item-root .rail-icon-box { background: rgba(60, 151, 109, 0.22); color: #7fd1a9; }
 html.dark .rail-count { background: rgba(255, 255, 255, 0.08); color: #9aa3af; }
+html.dark .rail-count-private { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+html.dark .rail-item.active .rail-count-private { background: rgba(245, 158, 11, 0.28); color: #fde68a; }
 html.dark .rail-item.active { background: rgba(60, 151, 109, 0.26); color: #a4e2c3; }
 html.dark .rail-item.active .rail-icon-box { background: #3c976d; color: #fff; }
 html.dark .rail-item.has-active-child { color: #7fd1a9; }

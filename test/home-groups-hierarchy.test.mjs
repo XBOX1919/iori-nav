@@ -145,3 +145,23 @@ test('首页侧栏把子分类渲染成缩进子项，选中子项时父项高�
   // 选中的是子分类 2 → 父项带 has-active-child
   assert.match(html, /rail-item rail-item-root has-active-child/);
 });
+
+test('首页侧栏私密分类在右侧显示带锁的独立徽标', async () => {
+  const html = await renderHome(
+    [],
+    {},
+    'https://example.com/?private-category-test=1',
+    [
+      { id: 1, catelog: '私密资料', sort_order: 1, parent_id: 0, icon: '', is_private: 1 },
+      { id: 2, catelog: '公开分类', sort_order: 2, parent_id: 0, icon: '', is_private: 0 },
+    ]
+  );
+
+  assert.match(html, /class="[^"]*rail-item-private[^"]*" data-private="1"/);
+  assert.match(html, /class="rail-count rail-count-private" title="私密分类" aria-label="私密分类"[^>]*><svg class="rail-lock-icon"/);
+  assert.match(html, /class="rail-count rail-count-private"[^>]*>.*?<\/svg><span>1<\/span>/);
+  // 公开分类不套用私密徽标
+  assert.doesNotMatch(html, /<a href="\?catalog=2"[^>]*data-private="1"/);
+  assert.doesNotMatch(html, /<a href="\?catalog=2"[^>]*rail-item-private/);
+  assert.equal((html.match(/rail-count-private/g) || []).length, 1);
+});
