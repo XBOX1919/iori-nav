@@ -237,7 +237,9 @@ test('Chrome 扩展双向同步、隐私选项、冲突、删除模式与撤销�
         body: JSON.stringify({ name: '项目新增书签', url: 'https://sync-native-e2e.example/project-new', catelogId, sort_order: 1, is_private: 1 }) });
       if (!response.ok) throw new Error(await response.text());
     }, projectChild);
-    await editProjectSite(imported.id, { name: '项目改名回写', url: 'https://sync-native-e2e.example/project-edit', catelog_id: projectChild, sort_order: 0 });
+    // editProjectSite 会展开 GET 返回的 catelog_ids，PUT 又以该数组为权威分类，
+    // 只覆盖旧的单数字段 catelog_id 不会移动分类，必须整体替换 catelog_ids。
+    await editProjectSite(imported.id, { name: '项目改名回写', url: 'https://sync-native-e2e.example/project-edit', catelog_ids: [projectChild], sort_order: 0 });
     await pollProject();
     await expect.poll(async () => worker.evaluate(async id => (await chrome.bookmarks.get(id))[0].title, bookmark.id)).toBe('项目改名回写');
     await expect.poll(async () => worker.evaluate(async parentId => {

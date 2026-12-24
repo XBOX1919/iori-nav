@@ -17,7 +17,7 @@
  *   node scripts/run-e2e.mjs e2e/home.spec.mjs   # 只跑某个文件
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -30,6 +30,10 @@ const parsedPort = Number.parseInt(process.env.E2E_PORT ?? '', 10);
 const port = parsedPort > 0 && parsedPort < 65536 ? parsedPort : 8799;
 const baseUrl = `http://127.0.0.1:${port}`;
 const persistTo = process.env.E2E_PERSIST_TO || '.wrangler/e2e-state';
+// 服务端完整日志落盘：用例失败时 wrangler/workerd 的报错是排查线索，
+// 只留在内存尾部会被截断，直接丢弃则偶发失败无法回溯。该目录已 gitignore。
+const logDir = join(root, '.wrangler', 'logs');
+const serverLogPath = join(logDir, `e2e-server-${port}.log`);
 // wrangler pages dev 只认项目根的标准配置文件名，不支持 --config 指定别的路径
 // （会报 "Pages does not support custom paths for the Wrangler configuration file"），
 // 所以自动生成的那份也必须落在根目录。它在 .gitignore 里，不会进仓库。
@@ -80,11 +84,11 @@ function killTree(child, force = false) {
   }
 }
 
-async function waitForServer(server, stderrTail) {
+async function waitForServer(server, tail) {
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
     if (server.exitCode !== null) {
-      throw new Error(`本地服务启动失败（退出码 ${server.exitCode}）：\n${stderrTail()}`);
+      throw new Error(`本地服务启动失败（退出码 ${server.exitCode}）：\n${tail()}`);
     }
     try {
       const response = await fetch(baseUrl, { redirect: 'manual' });
@@ -95,7 +99,7 @@ async function waitForServer(server, stderrTail) {
     }
     await delay(500);
   }
-  throw new Error(`等待 ${baseUrl} 就绪超时（180s）：\n${stderrTail()}`);
+  throw new Error(`等待 ${baseUrl} 就绪超时（180s）：\n${tail()}`);
 }
 
 function runPlaywright(extraArgs) {
@@ -120,23 +124,32 @@ async function main() {
   const serverArgs = ['pages', 'dev', 'public', '--port', String(port), '--persist-to', persistTo];
 
   console.log(`[e2e] 启动本地服务：${baseUrl}（持久化目录 ${persistTo}）`);
+  mkdirSync(logDir, { recursive: true });
+  const logStream = createWriteStream(serverLogPath);
   const server = spawn(process.execPath, [wranglerBin, ...serverArgs], {
     cwd: root,
-    stdio: ['ignore', 'ignore', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe'],
     // POSIX 下单独成组，才能整组回收；Windows 交给 taskkill /T
     detached: !isWindows,
     windowsHide: true,
   });
 
-  let stderr = '';
-  server.stderr.on('data', chunk => {
-    stderr = (stderr + chunk.toString()).slice(-4000);
-  });
-  const stderrTail = () => stderr || '（服务没有输出 stderr）';
+  // 完整输出写日志文件，内存只留尾部用于启动失败/测试失败时直接打印
+  let tailText = '';
+  const ingest = chunk => {
+    const text = chunk.toString();
+    logStream.write(text);
+    tailText = (tailText + text).slice(-8000);
+  };
+  server.stdout.on('data', ingest);
+  server.stderr.on('data', ingest);
+  const tail = () => tailText || '（服务没有输出日志）';
 
+  let ready = false;
   let exitCode = 1;
   try {
-    await waitForServer(server, stderrTail);
+    await waitForServer(server, tail);
+    ready = true;
     console.log('[e2e] 服务就绪，开始执行用例');
     exitCode = await runPlaywright(passthrough);
   } catch (error) {
@@ -147,6 +160,15 @@ async function main() {
     // 给 wrangler 一点时间收尾 workerd，再强杀一次兜底
     await delay(500);
     killTree(server, true);
+    // 等被回收进程的最后几行输出到达，再关闭文件流，避免日志尾部被截
+    await delay(300);
+    await new Promise(resolve => logStream.end(resolve));
+  }
+
+  // 用例失败（区别于服务根本没起来——那种情况上面已经打印过尾部）时，
+  // 把服务端日志尾部和完整文件路径亮出来，偶发失败才有据可查
+  if (exitCode !== 0 && ready) {
+    console.error(`\n[e2e] 用例未全部通过，本地服务日志尾部（完整日志：${serverLogPath}）：\n${tail()}`);
   }
 
   console.log(`[e2e] 结束，退出码 ${exitCode}`);

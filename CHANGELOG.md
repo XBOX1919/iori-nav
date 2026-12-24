@@ -26,6 +26,8 @@
 - e2e 接回 GitHub Actions：`check.yml` 新增 `e2e` job（安装 Chromium → 跑整套 → 失败时上传 `playwright-report` / `test-results`）。CI 上没有 `wrangler.toml` 时脚本会按 `wrangler.example.toml` 生成一份占位配置；`wrangler pages dev` 不支持 `--config` 指定其他路径，所以这份配置只能落在仓库根目录（已在 `.gitignore` 里）
 - Windows 上 `taskkill` 不在 PATH 时进程回收会静默失败，服务器变成没人管的遗留进程：改用绝对路径 `%SystemRoot%\System32\taskkill.exe`，并保留 `child.kill()` 兜底
 - `fs.cpSync(dir, { recursive: true })` 在本机 node 24.21.0 / Windows 上会让进程直接崩溃（退出码 `0xC0000409`，表现是 Playwright 报 `worker process exited unexpectedly`、用例 0ms 结束且没有任何堆栈）：5 个扩展相关用例改用 `e2e/helpers/copy-directory.mjs` 逐条复制
+- e2e 自管服务器的 wrangler 输出改为完整落盘 `.wrangler/logs/e2e-server-<port>.log`（stdout+stderr），内存保留 8000 字符尾部；服务就绪后若有用例失败，控制台额外打印这段尾部和完整日志路径，偶发失败事后可回溯，不再只有被截断的 4000 字符 stderr
+- `AGENTS.md` 去掉「暂无 lint 工具」的过时说明：ESLint 9 扁平配置与 `npm run lint` 已接入 `npm run check` 和 CI
 
 ### 修复
 - 多分类建表失败后被永久缓存成「已完成」：`ensureSiteCategoryTable` 的 `catch` 里照样把 `ready` 置为 `true`，一次瞬态失败（本地 dev 热重载时 `env.NAV_DB.batch` 短暂不可用即会触发）就让它在这个 isolate 的整条生命周期里不再重试，多分类静默失效、只剩一行容易被忽略的告警。现在失败不缓存、下次请求自动重试、告警只报一次，`batch` 不可用时退化为逐条执行（两条 DDL 幂等，语义等价）
@@ -40,6 +42,7 @@
 - 后台「图标大小」对默认风格（style1）完全无效：各风格自带的尺寸规则特异性更高（`.site-card:not(.style-2):not(.style-3) .site-icon { 2.5rem }`），`.card-icon-custom… .site-icon { var(--card-icon-size) }` 永远被压掉，设 48px 实际仍是 40px。自定义尺寸改用 `!important`（与同文件里 img/div 的处理一致），线上与后台预览同步
 - 自定义图标尺寸在前端重渲染后失效：SSR 把 `card-icon-custom` 写在网格类名里，前端重渲染自己拼类名时漏掉了它。现在 `IORI_LAYOUT_CONFIG` 直接注入 SSR 算好的整串 `gridClass`，前端重渲染优先复用，列数降级/风格类/图标类只维护一份（本地拼装只作为旧缓存 HTML 的兜底）
 - `test/renderers.test.mjs` 里两条 CSS 断言原本在给死选择器背书（断言 `#sitesGrid.grid-cols-*` 存在），改为断言真实生效的 `.sites-grid` 选择器，并新增「四列时标题仍有可用宽度」的回归测试，覆盖首页 CSS 与后台预览 CSS 两套规则
+- Chrome 双向同步 e2e「项目侧把书签到新建子分类后回写扩展」稳定失败：测试 helper 先 `GET /api/config/:id` 再整体 `PUT`，GET 回传的 `catelog_ids` 旧数组按多分类契约优先于单独覆盖的 `catelog_id`，于是标题/URL 回写成功、分类移动被忽略。用例改为整体提交 `catelog_ids: [目标分类]`。这是测试夹具与多分类 API 契约不一致，不是线上缺陷；带管理员凭据的整套 e2e 因此首次 73/73 通过（此前后台与同步用例因 CI 无凭据长期 skip）
 
 ### 安全
 - 所有接口的 500 响应统一走 `serverErrorResponse()`（`functions/lib/utils.js`）：底层异常只写 Workers 日志，不再把 D1 / KV / 上游的 `e.message` 透给客户端
