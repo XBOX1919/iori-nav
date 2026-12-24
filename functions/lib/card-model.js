@@ -87,7 +87,6 @@ export function buildCardViewModel(site) {
   const fallbackIconUrl = iconProxyUrl && iconProxyUrl !== primaryLogo ? iconProxyUrl : '';
   const rawCatalog = site?.catelog_name || site?.catelog || '未分类';
   const rawDesc = site?.desc || '暂无描述';
-  const tags = Array.isArray(site?.tags) ? site.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [];
 
   // 多分类：第一段是主分类（沿用原来的分类块样式），其余用浅色小字块跟在后面。
   const categoryNames = Array.isArray(site?.categoryNames) && site.categoryNames.length > 0
@@ -100,8 +99,8 @@ export function buildCardViewModel(site) {
     .join('');
 
   // 首页不再展示标签：多分类已经取代它的分组职责，标签只留在体检面板里做系统标记。
-  const visibleTags = tags.slice(0, 3);
-  const tagsHtml = '';
+  // 视图模型里也不再带 tags / tagsHtml / hasTags —— 首页 SSR 与前端重渲染都不读，
+  // 留在这里只会让注入到页面的 window.IORI_SITES 多背一份无用字段。
 
   return {
     id: site?.id,
@@ -124,9 +123,6 @@ export function buildCardViewModel(site) {
     cardInitialHtml: escapeHTML((rawName.trim().charAt(0) || '站').toUpperCase()),
     hasValidUrl: Boolean(normalizedUrl),
     hasDesc: Boolean(site?.desc),
-    tags,
-    tagsHtml,
-    hasTags: tags.length > 0,
   };
 }
 

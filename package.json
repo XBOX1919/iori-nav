@@ -10,7 +10,8 @@
     "prepare": "husky",
     "predev": "node scripts/update-versions.js && npm run build:extension",
     "dev": "wrangler pages dev",
-    "check": "npm run check:syntax && npm run check:extension && npm run check:versions && npm test",
+    "check": "npm run lint && npm run check:syntax && npm run check:extension && npm run check:versions && npm test",
+    "lint": "eslint .",
     "check:syntax": "node scripts/check-syntax.js",
     "check:extension": "node scripts/build-extension.js --check",
     "check:versions": "node scripts/update-versions.js --check",
@@ -25,7 +26,10 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.64.1",
+    "eslint": "^9.39.4",
+    "globals": "^15.15.0",
     "husky": "^9.1.7",
     "tailwindcss": "^3.4.17",
     "wrangler": "^4.177.0"

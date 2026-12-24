@@ -6,6 +6,8 @@
 // 2. 独立表能按标签反查（筛选某个标签下所有书签），加列只能 LIKE 全表扫描；
 // 3. 删除书签时由调用方顺带清理关联行，历史数据无需迁移。
 
+import { queryInChunks } from './d1-chunks';
+
 export const MAX_TAGS_PER_SITE = 10;
 export const MAX_TAG_LENGTH = 16;
 
@@ -96,19 +98,19 @@ export async function getTagsBySiteIds(env, siteIds) {
 
   await ensureTagTables(env);
 
-  for (let i = 0; i < ids.length; i += 50) {
-    const chunk = ids.slice(i, i + 50);
+  // 并发拉取所有块（原来是串行 for-await，书签一多就要排十几次往返）。
+  const rows = await queryInChunks(ids, chunk => {
     const placeholders = chunk.map(() => '?').join(',');
-    const { results = [] } = await env.NAV_DB.prepare(
+    return env.NAV_DB.prepare(
       `SELECT site_id, tag FROM site_tags WHERE site_id IN (${placeholders}) ORDER BY tag ASC`
-    ).bind(...chunk).all();
+    ).bind(...chunk).all().then(result => result.results || []);
+  }, { label: 'site tags load' });
 
-    results.forEach(row => {
-      const siteId = Number(row.site_id);
-      if (!map.has(siteId)) map.set(siteId, []);
-      map.get(siteId).push(row.tag);
-    });
-  }
+  rows.forEach(row => {
+    const siteId = Number(row.site_id);
+    if (!map.has(siteId)) map.set(siteId, []);
+    map.get(siteId).push(row.tag);
+  });
 
   return map;
 }

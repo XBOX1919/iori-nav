@@ -5,6 +5,8 @@
 // 附加分类只记在 site_categories 里，首页按分类筛选时用「主分类命中 OR 附加分类命中」。
 // 这样老数据、老接口、备份文件都不用迁移，坏一处也不用回滚全站。
 
+import { queryInChunks } from './d1-chunks';
+
 export const MAX_CATEGORIES_PER_SITE = 8;
 
 let ready = false;
@@ -67,19 +69,19 @@ export async function getCategoryIdsBySiteIds(env, siteIds) {
   try {
     await ensureSiteCategoryTable(env);
 
-    for (let i = 0; i < ids.length; i += 50) {
-      const chunk = ids.slice(i, i + 50);
+    // 并发拉取所有块：原来串行 for-await，书签多时首页要多排 N/50 次往返。
+    const rows = await queryInChunks(ids, chunk => {
       const placeholders = chunk.map(() => '?').join(',');
-      const { results = [] } = await env.NAV_DB.prepare(
+      return env.NAV_DB.prepare(
         `SELECT site_id, catelog_id FROM site_categories WHERE site_id IN (${placeholders}) ORDER BY catelog_id ASC`
-      ).bind(...chunk).all();
+      ).bind(...chunk).all().then(result => result.results || []);
+    }, { label: 'site categories load' });
 
-      results.forEach(row => {
-        const siteId = Number(row.site_id);
-        if (!map.has(siteId)) map.set(siteId, []);
-        map.get(siteId).push(Number(row.catelog_id));
-      });
-    }
+    rows.forEach(row => {
+      const siteId = Number(row.site_id);
+      if (!map.has(siteId)) map.set(siteId, []);
+      map.get(siteId).push(Number(row.catelog_id));
+    });
   } catch (error) {
     console.warn('site_categories read skipped:', error?.message || error);
   }

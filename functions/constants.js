@@ -25,8 +25,9 @@ export const SCHEMA_VERSION = 'v15';
 export const PREVIOUS_SCHEMA_VERSION = 'v14';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
-// v64：描述气泡按用户要求对所有有描述的卡片启用，并刷新前端资源哈希。
-export const HOME_CACHE_VERSION = 'v64';
+// v65：首页渲染拆到 home-layout/home-categories/home-rail 模块，水合 JSON 去掉未使用字段，
+//      并删掉首页那次按 id 取标签的查询；SSR 输出结构随之变化，必须换缓存 key。
+export const HOME_CACHE_VERSION = 'v65';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //

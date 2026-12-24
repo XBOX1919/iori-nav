@@ -7,6 +7,69 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// 这组用例要在临时仓库里真实执行 Git 钩子（.husky/pre-commit 是 POSIX shell 脚本）。
+// Windows 上 `git` 与 `sh` 未必在 PATH 里：Git for Windows 默认装在 Program Files，
+// 它的 `cmd\git.exe` 和 `bin\bash.exe` 都不会自动进 PATH。所以先探测可执行文件，
+// 找不到就整组 skip 并写明原因，而不是让 14 个用例红成一片把真实回归淹没。
+function resolveExecutable(candidates, probeArgs = ['--version']) {
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      execFileSync(candidate, probeArgs, { stdio: 'ignore' });
+      return candidate;
+    } catch {
+      // 试下一个候选
+    }
+  }
+  return null;
+}
+
+const programFiles = process.env.ProgramFiles || '';
+const programFilesX86 = process.env['ProgramFiles(x86)'] || '';
+const localAppData = process.env.LOCALAPPDATA || '';
+
+const GIT = resolveExecutable([
+  'git',
+  process.env.GIT_EXE,
+  programFiles && path.join(programFiles, 'Git', 'cmd', 'git.exe'),
+  programFilesX86 && path.join(programFilesX86, 'Git', 'cmd', 'git.exe'),
+  localAppData && path.join(localAppData, 'Programs', 'Git', 'cmd', 'git.exe'),
+]);
+
+const POSIX_SHELL = resolveExecutable([
+  process.env.HUSKY_SHELL,
+  'sh',
+  'bash',
+  programFiles && path.join(programFiles, 'Git', 'bin', 'bash.exe'),
+  programFiles && path.join(programFiles, 'Git', 'usr', 'bin', 'sh.exe'),
+  programFilesX86 && path.join(programFilesX86, 'Git', 'bin', 'bash.exe'),
+], ['-c', 'exit 0']);
+
+const SKIP_REASON = !GIT
+  ? '未找到 git 可执行文件：Windows 请安装 Git for Windows，或把它加入 PATH'
+  : (!POSIX_SHELL
+    ? '未找到 POSIX shell：Windows 需要 Git for Windows 自带的 bash.exe（或设置 HUSKY_SHELL）'
+    : null);
+
+// 子进程（scripts/update-versions.js）会自己 spawn git，这里把探测到的 git 目录
+// 补进 PATH；git 本来就在 PATH 时等于原样透传。
+function withGitOnPath() {
+  const env = { ...process.env };
+  if (GIT && (GIT.includes('/') || GIT.includes('\\'))) {
+    env.PATH = `${path.dirname(GIT)}${path.delimiter}${env.PATH || ''}`;
+    env.Path = env.PATH; // Windows 上环境变量名大小写不敏感，显式给一份更稳
+  }
+  return env;
+}
+
+// 环境不满足时整组跳过，理由会出现在 `npm test` 的输出里。
+function hookTest(name, fn) {
+  test(name, t => {
+    if (SKIP_REASON) return t.skip(SKIP_REASON);
+    return fn(t);
+  });
+}
+
 const ROOT_DIR = fileURLToPath(new URL('../', import.meta.url));
 const LOGIN_FILE = 'functions/admin/login.js';
 const CSS_FILE = 'public/css/login.css';
@@ -35,7 +98,7 @@ function createRepo(t) {
   write('public/admin/index.html', `<link href="/css/admin-layout.css?v=${hash(ORIGINAL_CSS)}">\n`);
   write('notes.txt', 'original\n');
 
-  const git = (...args) => execFileSync('git', args, {
+  const git = (...args) => execFileSync(GIT, args, {
     cwd: rootDir,
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -54,7 +117,7 @@ function createRepo(t) {
     git,
     read: file => fs.readFileSync(path.join(rootDir, file), 'utf8'),
     staged: file => git('show', `:${file}`),
-    hook: env => execFileSync('sh', ['.husky/pre-commit'], {
+    hook: env => execFileSync(POSIX_SHELL, ['.husky/pre-commit'], {
       cwd: rootDir,
       env: { ...process.env, ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -62,7 +125,7 @@ function createRepo(t) {
   };
 }
 
-test('unrelated commits do not stage working-tree login logic or CSS', t => {
+hookTest('unrelated commits do not stage working-tree login logic or CSS', t => {
   const repo = createRepo(t);
   const workingLogin = originalLogin.replace('maxAttempts = 5', 'maxAttempts = 6');
   repo.write(LOGIN_FILE, workingLogin);
@@ -77,7 +140,7 @@ test('unrelated commits do not stage working-tree login logic or CSS', t => {
   assert.equal(repo.read(LOGIN_FILE), workingLogin);
 });
 
-test('version hashes use staged CSS and preserve unstaged login logic', t => {
+hookTest('version hashes use staged CSS and preserve unstaged login logic', t => {
   const repo = createRepo(t);
   const stagedCss = 'body { color: green; }\n';
   const workingCss = 'body { color: orange; }\n';
@@ -96,7 +159,7 @@ test('version hashes use staged CSS and preserve unstaged login logic', t => {
   assert.equal(repo.read(CSS_FILE), workingCss);
 });
 
-test('partially staged login changes remain separate from working-tree changes', t => {
+hookTest('partially staged login changes remain separate from working-tree changes', t => {
   const repo = createRepo(t);
   const stagedLogin = originalLogin.replace('maxAttempts = 5', 'maxAttempts = 6');
   const workingLogin = stagedLogin.replace("title = 'login'", "title = 'unfinished'");
@@ -113,7 +176,7 @@ test('partially staged login changes remain separate from working-tree changes',
   assert.equal(repo.read(LOGIN_FILE), workingLogin.replace(originalUrl, newUrl));
 });
 
-test('home and admin template edits are not staged alongside version updates', t => {
+hookTest('home and admin template edits are not staged alongside version updates', t => {
   const repo = createRepo(t);
   const newCss = 'body { color: green; }\n';
   const templates = [
@@ -136,7 +199,7 @@ test('home and admin template edits are not staged alongside version updates', t
   }
 });
 
-test('work-tree resource references edited by the user are preserved', t => {
+hookTest('work-tree resource references edited by the user are preserved', t => {
   const repo = createRepo(t);
   const stagedCss = 'body { color: green; }\n';
   // 此 URL 以原 URL 开头，确保同步不会误替换用户版本号的前缀。
@@ -151,7 +214,7 @@ test('work-tree resource references edited by the user are preserved', t => {
   assert.equal(repo.staged(LOGIN_FILE), originalLogin.replace(originalUrl, `/css/login.css?v=${hash(stagedCss)}`));
 });
 
-test('staged deletions are not re-added and work-tree deletions are not restored', t => {
+hookTest('staged deletions are not re-added and work-tree deletions are not restored', t => {
   const repo = createRepo(t);
   repo.git('rm', LOGIN_FILE);
   repo.write(CSS_FILE, 'body { color: green; }\n');
@@ -166,29 +229,32 @@ test('staged deletions are not re-added and work-tree deletions are not restored
   assert.match(repo.staged(LOGIN_FILE), new RegExp(hash('body { color: green; }\n')));
 });
 
-test('hooks honor an alternate Git index without updating the main index', t => {
+hookTest('hooks honor an alternate Git index without updating the main index', t => {
   const repo = createRepo(t);
   const indexPath = path.join(repo.rootDir, '.git', 'partial-commit-index');
   const env = { ...process.env, GIT_INDEX_FILE: indexPath };
-  execFileSync('git', ['read-tree', 'HEAD'], { cwd: repo.rootDir, env });
+  execFileSync(GIT, ['read-tree', 'HEAD'], { cwd: repo.rootDir, env });
   const newCss = 'body { color: green; }\n';
   repo.write(CSS_FILE, newCss);
-  execFileSync('git', ['add', CSS_FILE], { cwd: repo.rootDir, env });
+  execFileSync(GIT, ['add', CSS_FILE], { cwd: repo.rootDir, env });
 
   repo.hook({ GIT_INDEX_FILE: indexPath });
 
   assert.equal(repo.staged(LOGIN_FILE), originalLogin);
-  const stagedLogin = execFileSync('git', ['show', `:${LOGIN_FILE}`], { cwd: repo.rootDir, env, encoding: 'utf8' });
+  const stagedLogin = execFileSync(GIT, ['show', `:${LOGIN_FILE}`], { cwd: repo.rootDir, env, encoding: 'utf8' });
   assert.equal(stagedLogin, originalLogin.replace(originalUrl, `/css/login.css?v=${hash(newCss)}`));
 });
 
-test('normal version updates still use working-tree assets and leave the index alone', t => {
+hookTest('normal version updates still use working-tree assets and leave the index alone', t => {
   const repo = createRepo(t);
   const newCss = 'body { color: orange; }\n';
   repo.write(CSS_FILE, newCss);
 
   execFileSync(process.execPath, ['scripts/update-versions.js'], {
     cwd: repo.rootDir,
+    // 子进程里的 scripts/update-staged-versions.js 会自己 spawn git，
+    // 这里把探测到的 git 目录补进 PATH，Windows 上才不会被 ENOENT 打断。
+    env: withGitOnPath(),
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
@@ -196,7 +262,7 @@ test('normal version updates still use working-tree assets and leave the index a
   assert.equal(repo.read(LOGIN_FILE), originalLogin.replace(originalUrl, `/css/login.css?v=${hash(newCss)}`));
 });
 
-test('real partial CSS commits leave the final index and work tree clean', t => {
+hookTest('real partial CSS commits leave the final index and work tree clean', t => {
   const repo = createRepo(t);
   const newCss = 'body { color: green; }\n';
   const updatedLogin = originalLogin.replace(originalUrl, `/css/login.css?v=${hash(newCss)}`);
@@ -216,7 +282,7 @@ test('real partial CSS commits leave the final index and work tree clean', t => 
   assert.equal(repo.git('status', '--porcelain'), '');
 });
 
-test('real partial commits preserve other staged and unstaged business changes', t => {
+hookTest('real partial commits preserve other staged and unstaged business changes', t => {
   const repo = createRepo(t);
   const stagedLogin = originalLogin.replace('maxAttempts = 5', 'maxAttempts = 6');
   const workingLogin = stagedLogin.replace("title = 'login'", "title = 'unfinished'");
@@ -240,7 +306,7 @@ test('real partial commits preserve other staged and unstaged business changes',
   assert.equal(stagedChanges.includes('/css/login.css?v='), false);
 });
 
-test('post-commit does not update unrelated pending asset references', t => {
+hookTest('post-commit does not update unrelated pending asset references', t => {
   const repo = createRepo(t);
   const pendingCss = 'body { color: orange; }\n';
   repo.write(CSS_FILE, pendingCss);
@@ -256,26 +322,26 @@ test('post-commit does not update unrelated pending asset references', t => {
   assert.equal(repo.git('diff', '--cached', '--name-only').trim(), CSS_FILE);
 });
 
-test('real partial commits with a custom index reconcile that index only', t => {
+hookTest('real partial commits with a custom index reconcile that index only', t => {
   const repo = createRepo(t);
   const env = { ...process.env, GIT_INDEX_FILE: path.join(repo.rootDir, '.git', 'custom-index') };
-  execFileSync('git', ['read-tree', 'HEAD'], { cwd: repo.rootDir, env });
+  execFileSync(GIT, ['read-tree', 'HEAD'], { cwd: repo.rootDir, env });
   const newCss = 'body { color: green; }\n';
   repo.write(CSS_FILE, newCss);
 
-  execFileSync('git', ['commit', '--only', '-qm', '独立索引部分提交', '--', CSS_FILE], {
+  execFileSync(GIT, ['commit', '--only', '-qm', '独立索引部分提交', '--', CSS_FILE], {
     cwd: repo.rootDir,
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
-  const customLogin = execFileSync('git', ['show', `:${LOGIN_FILE}`], { cwd: repo.rootDir, env, encoding: 'utf8' });
+  const customLogin = execFileSync(GIT, ['show', `:${LOGIN_FILE}`], { cwd: repo.rootDir, env, encoding: 'utf8' });
   assert.equal(customLogin, originalLogin.replace(originalUrl, `/css/login.css?v=${hash(newCss)}`));
   assert.equal(repo.staged(LOGIN_FILE), originalLogin);
   assert.equal(repo.staged(CSS_FILE), ORIGINAL_CSS);
 });
 
-test('post-commit tolerates deleted templates and does not regenerate skipped commits', t => {
+hookTest('post-commit tolerates deleted templates and does not regenerate skipped commits', t => {
   const repo = createRepo(t);
   const newCss = 'body { color: green; }\n';
   repo.write(CSS_FILE, newCss);
@@ -288,6 +354,7 @@ test('post-commit tolerates deleted templates and does not regenerate skipped co
   repo.git('commit', '-qm', '删除登录模板');
   execFileSync(process.execPath, ['scripts/update-versions.js', '--post-commit'], {
     cwd: repo.rootDir,
+    env: withGitOnPath(),
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   assert.equal(fs.existsSync(path.join(repo.rootDir, LOGIN_FILE)), false);

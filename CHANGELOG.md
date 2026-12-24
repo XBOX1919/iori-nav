@@ -6,6 +6,24 @@
 
 ## [未发布]
 
+### 性能
+- 首页按 id 批量查分类关系的分块查询改为**并发执行**（`functions/lib/d1-chunks.js`）：书签 300 条时原来是 6 次串行往返，现在同时发出；某一块失败只丢这一块，保留原有「读不到就降级为空」的语义
+- 首页不再为渲染标签单独查一次 `site_tags`：首页早已不展示标签，这次查询纯属浪费，书签多时同样要排 N/50 次往返
+- 卡片视图模型去掉 `tags / tagsHtml / hasTags` 三个无人读取的字段，注入到页面的 `window.IORI_SITES` 相应变小
+
+### 变更
+- 首页渲染逻辑拆分：外观（主题/网格列数/风格类名）→ `functions/lib/home-layout.js`，分类树与侧栏计数 → `home-categories.js`，左侧栏与「全部」入口 → `home-rail.js`；`functions/index.js` 只留编排
+- `HOME_CACHE_VERSION` 升至 `v65`（SSR 输出结构变化）
+- 站点分享卡片改用 1200×630 静态封面 `public/img/og-cover.jpg`，并补 `og:image:type/width/height` 与 `twitter:card=summary_large_image`（原来指向 `favicon.svg`，多数平台不认 SVG）
+- 页脚 GitHub 链接从个人短链改为仓库地址，并补 `rel="noopener noreferrer"`
+- `wrangler.example.toml` 的 `ICON_API` 改为注释占位：代码默认走自建代理 `/api/icon?url=`，模板里再指第三方会让本地开发和线上图标来源不一致
+
+### 工程
+- 新增 ESLint 扁平配置（`eslint.config.mjs`）与 `npm run lint`，并接入 `npm run check` 与 CI：拦住未定义变量、重复键、不可达代码这类真问题，格式类规则不启用
+- CI 新增独立 `e2e` job（Playwright + Chromium），端到端用例不再只靠本地手跑
+- `test/update-staged-versions.test.mjs` 改为跨平台解析 `git` / POSIX shell：Windows 上自动找 Git for Windows 的 `git.exe` / `bash.exe`，找不到时整组 `t.skip` 并打印原因（原来 13 个用例在 Windows 上必红，`npm run check` 形同失效）
+- 依赖漏洞修复：`npm audit` 由 6 条（4 high）降到 0，全部为 dev 传递依赖
+
 ### 安全
 - 所有接口的 500 响应统一走 `serverErrorResponse()`（`functions/lib/utils.js`）：底层异常只写 Workers 日志，不再把 D1 / KV / 上游的 `e.message` 透给客户端
 - `/api/wallpaper`：`cid / start / count` 做数字白名单与上限（count 1–30），改用 `URLSearchParams` 拼上游地址，避免参数注入；上游返回的壁纸地址只放行 `http(s)`

@@ -1,21 +1,34 @@
 // functions/index.js
 import { isAdminAuthenticated, getHomeCacheKey, getHomeStaleCacheKey, clearHomeCacheDirtyIfValue, markHomeCacheDirty, getHomeCacheDirtyValue, getGraphCacheGeneration, writeHomeCacheIfUnchanged } from './_middleware';
 import { FONT_MAP, HOME_STALE_CACHE_TTL } from './constants';
-import { escapeHTML, sanitizeUrl, normalizeSortOrder, getStyleStr, sanitizeStyleColor } from './lib/utils';
+import { escapeHTML, sanitizeUrl, getStyleStr, sanitizeStyleColor } from './lib/utils';
 import { getSettingsKeys, parseSettings } from './lib/settings-parser';
 import { renderHorizontalMenu } from './lib/menu-renderer';
 import { renderSearchBox } from './lib/search-renderer';
 import { renderSiteCards, renderEmptyState } from './lib/card-renderer';
-import { groupSitesByCategory, renderHomeSections, pickCategoryIcon, renderIconSvg } from './lib/home-groups';
+import { groupSitesByCategory, renderHomeSections } from './lib/home-groups';
 import { buildCardHydrationState } from './lib/card-model';
 import { ensureSchemaReady } from './lib/schema-migration';
 import { resolveWallpaperUrl } from './lib/wallpaper-defaults';
 import { withD1Retry } from './lib/db-retry';
-import { getTagsBySiteIds } from './lib/site-tags';
 import {
   ensureSiteCategoryTable,
   getCategoryIdsBySiteIds,
 } from './lib/site-categories';
+// 外观（主题/列数/风格类名）、分类树与侧栏分别拆到独立模块，onRequest 只留编排。
+import {
+  sanitizeBackgroundUrl,
+  getThemeClasses,
+  normalizeCssPixelValue,
+  buildCardGridLayout,
+} from './lib/home-layout';
+import {
+  buildCategoryTree,
+  resolveCatalogId,
+  collectCategoryAndDescendantIds,
+  buildSiteIdsByCategory,
+} from './lib/home-categories';
+import { renderRail, renderHorizontalAllLink } from './lib/home-rail';
 
 // 首页兜底快照：数据库抖动 / 免费额度打满 / 渲染查询失败时，用它保证页面仍可打开。
 // 只读不写失败不影响主流程，读不到就交给上层按原来的错误路径处理。
@@ -49,42 +62,6 @@ async function getTemplateHtml(env, requestUrl) {
   const res = await env.ASSETS.fetch(new URL('/index.html', requestUrl));
   cachedTemplateHtml = await res.text();
   return cachedTemplateHtml;
-}
-
-// 背景图地址的白名单：http(s) 绝对地址，或站内根路径（默认壁纸就是 /img/wallpaper-default.jpg）。
-// sanitizeUrl 只放行绝对地址，直接用会把默认壁纸过滤成空、整页退化成纯色底。
-// 这里仍然挡掉 //evil.com（协议相对）与任何带协议的非 http(s) 伪协议。
-function sanitizeBackgroundUrl(url) {
-  const value = String(url || '').trim();
-  if (!value) return '';
-  if (value.startsWith('/') && !value.startsWith('//')) {
-    return /^\/[\w\-./%?=&+~]*$/.test(value) ? value : '';
-  }
-  return sanitizeUrl(value);
-}
-
-function getThemeClasses(isCustomWallpaper) {
-  return isCustomWallpaper ? {
-    headerClass: 'bg-transparent border-none shadow-none transition-colors duration-300',
-    containerClass: 'rounded-2xl',
-    titleColorClass: 'text-gray-900 dark:text-gray-100',
-    subTextColorClass: 'text-gray-600 dark:text-gray-300',
-    searchInputClass: 'bg-white/90 backdrop-blur border border-gray-200 text-gray-800 placeholder-gray-400 focus:ring-primary-200 focus:border-primary-400 focus:bg-white dark:bg-gray-800/90 dark:border-gray-600 dark:text-gray-200 dark:focus:bg-gray-800',
-    searchIconClass: 'text-gray-400 dark:text-gray-500',
-  } : {
-    headerClass: 'bg-primary-700 text-white border-b border-primary-600 shadow-sm dark:bg-gray-900 dark:border-gray-800',
-    containerClass: 'rounded-2xl border border-primary-100/60 bg-white/80 backdrop-blur-sm shadow-sm dark:bg-gray-800/80 dark:border-gray-700',
-    titleColorClass: 'text-white',
-    subTextColorClass: 'text-primary-100/90 dark:text-gray-400',
-    searchInputClass: 'bg-white/15 text-white placeholder-primary-200 focus:ring-white/30 focus:bg-white/20 border-none dark:bg-gray-800/50 dark:text-gray-200 dark:placeholder-gray-500',
-    searchIconClass: 'text-primary-200 dark:text-gray-500',
-  };
-}
-
-function normalizeCssPixelValue(value, fallback) {
-  const normalized = String(value ?? '').trim().replace(/[^0-9]/g, '');
-  if (normalized === '') return String(fallback);
-  return normalized;
 }
 
 export async function onRequest(context) {
@@ -200,43 +177,13 @@ export async function onRequest(context) {
   const [categoriesResult, settingsResult, sitesResult, templateHtml] = renderInputs;
 
   // === 3. 处理分类结果 — 构建分类树 ===
-  let categories = categoriesResult.results || [];
-
-  const categoryMap = new Map();
-  const categoryIdMap = new Map();
-  const rootCategories = [];
-
-  categories.forEach(cat => {
-    cat.children = [];
-    cat.sort_order = normalizeSortOrder(cat.sort_order);
-    categoryMap.set(cat.id, cat);
-    if (cat.catelog) categoryIdMap.set(cat.catelog, cat.id);
-  });
-
-  categories.forEach(cat => {
-    if (cat.parent_id && categoryMap.has(cat.parent_id)) {
-      categoryMap.get(cat.parent_id).children.push(cat);
-    } else {
-      rootCategories.push(cat);
-    }
-  });
-
-  const sortCats = (cats) => {
-    cats.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
-    cats.forEach(c => sortCats(c.children));
-  };
-  sortCats(rootCategories);
-
-  // 分类全路径（「父 / 子」），卡片上的分类块用它体现父子层级
-  const categoryPathMap = new Map();
-  const walkCategoryPath = (cats, prefix = '') => {
-    cats.forEach(cat => {
-      const path = prefix ? `${prefix} / ${cat.catelog}` : cat.catelog;
-      categoryPathMap.set(cat.id, path);
-      if (cat.children.length > 0) walkCategoryPath(cat.children, path);
-    });
-  };
-  walkCategoryPath(rootCategories);
+  const {
+    categories,
+    categoryMap,
+    categoryIdMap,
+    rootCategories,
+    categoryPathMap,
+  } = buildCategoryTree(categoriesResult.results || []);
 
   // === 4. 解析设置 ===
   const S = parseSettings(settingsResult.results || settingsResult);
@@ -244,19 +191,10 @@ export async function onRequest(context) {
   // === 5. 处理站点结果 ===
   let allSites = sitesResult.results || [];
 
-  // 卡片要展示标签：按 id 批量补一次。标签表还没建或读取失败时按空数组渲染，
-  // 首页不能因为标签而打不开。
-  if (allSites.length > 0) {
-    try {
-      const tagMap = await getTagsBySiteIds(env, allSites.map(site => site.id));
-      allSites = allSites.map(site => ({ ...site, tags: tagMap.get(Number(site.id)) || [] }));
-    } catch {
-      allSites = allSites.map(site => ({ ...site, tags: [] }));
-    }
-  }
-
   // 多分类：一个书签可以出现在多个分类下。这里补成员关系与分类名，
   // 让「按分类筛选」和「卡片上展示多个分类」都只依赖这一份数据。
+  // 首页不再渲染标签（标签只做死链/忽略体检这类系统标记），所以省掉了原来那次
+  // 按 id 批量取标签的查询 —— 每个书签 50 个一档，书签多了就是十几次串行往返。
   if (allSites.length > 0) {
     try {
       await ensureSiteCategoryTable(env);
@@ -283,25 +221,16 @@ export async function onRequest(context) {
     }
   }
 
-  function resolveCatalogId(catalogValue, options = {}) {
-    const value = String(catalogValue || '').trim();
-    if (!value || value.toLowerCase() === 'all') return null;
-    if (/^\d+$/.test(value)) {
-      const id = Number(value);
-      if (categoryMap.has(id)) return id;
-    }
-    return options.allowName && categoryIdMap.has(value) ? categoryIdMap.get(value) : null;
-  }
-
   // === 6. 确定目标分类 ===
+  const catalogIndex = { categoryMap, categoryIdMap };
   const requestedCatalogValue = (url.searchParams.get('catalog') || '').trim();
-  let requestedCatalogId = resolveCatalogId(requestedCatalogValue);
+  let requestedCatalogId = resolveCatalogId(requestedCatalogValue, catalogIndex);
 
   // 共享首页缓存仅基于稳定的默认分类渲染，避免用户的 iori_last_category
   // 影响公共 KV HTML。记住上次分类的恢复逻辑仅在前端执行。
   if (!requestedCatalogValue) {
     const defaultCat = (S.home_default_category || '').trim();
-    requestedCatalogId = resolveCatalogId(defaultCat, { allowName: true });
+    requestedCatalogId = resolveCatalogId(defaultCat, catalogIndex, { allowName: true });
   }
 
   let targetCategoryIds = [];
@@ -311,16 +240,9 @@ export async function onRequest(context) {
   if (catalogExists) {
     const requestedCategory = categoryMap.get(requestedCatalogId);
     currentCatalogName = requestedCategory.catelog;
-    targetCategoryIds.push(requestedCatalogId);
     // 选中父分类时把子分类的书签一起带出来：块内按子分类标签切换，
     // 否则「点父分类」只会剩父分类直挂的几本书签，块头的标签行也会消失。
-    if (requestedCategory.children?.length) {
-      const collectIds = (cat) => {
-        targetCategoryIds.push(cat.id);
-        (cat.children || []).forEach(collectIds);
-      };
-      requestedCategory.children.forEach(collectIds);
-    }
+    targetCategoryIds.push(...collectCategoryAndDescendantIds(requestedCategory));
   }
 
   const sites = targetCategoryIds.length > 0
@@ -342,112 +264,22 @@ export async function onRequest(context) {
   const themeClasses = getThemeClasses(isCustomWallpaper);
   const { headerClass, containerClass, titleColorClass, subTextColorClass } = themeClasses;
 
-  // === 9. 生成菜单 HTML ===
-  const allLinkActive = !catalogExists;
-  const allLinkClass = allLinkActive ? 'active' : 'inactive';
-  const allLinkActiveMarker = allLinkActive ? 'nav-item-active' : '';
-  const horizontalAllLink = `
-    <div class="menu-item-wrapper relative inline-block text-left">
-      <a href="?catalog=all" class="nav-btn ${allLinkClass} ${allLinkActiveMarker}">全部</a>
-    </div>`;
+  // === 9. 生成导航 HTML ===
+  const horizontalAllLink = renderHorizontalAllLink(catalogExists);
   const horizontalCatalogMarkup = horizontalAllLink + renderHorizontalMenu(rootCategories, currentCatalogName);
-  // 左侧栏：图标 + 文字。一级分类加粗、二级分类缩进并画竖向连接线，
-  // 右侧给出该分类（含子分类）的书签数量，父子关系一眼能分清。
-  const railIconClass = 'rail-icon';
-  // 每个分类挂着的书签 id（多分类书签会同时计入多个分类）
-  const siteIdsByCategory = new Map();
-  allSites.forEach(site => {
-    const rawIds = Array.isArray(site.categoryIds) && site.categoryIds.length > 0
-      ? site.categoryIds
-      : [site.catelog_id];
-    const ids = [...new Set(rawIds.map(Number).filter(id => Number.isInteger(id) && id > 0))];
-    ids.forEach(id => {
-      if (!siteIdsByCategory.has(id)) siteIdsByCategory.set(id, new Set());
-      siteIdsByCategory.get(id).add(Number(site.id));
-    });
+  // 左侧栏：图标 + 文字。父子层级、计数、选中态都在 home-rail 里统一处理。
+  const siteIdsByCategory = buildSiteIdsByCategory(allSites);
+  const catalogLinkMarkup = renderRail(rootCategories, {
+    requestedCatalogId,
+    catalogExists,
+    siteIdsByCategory,
   });
-  const collectCategorySiteIds = (cat, acc = new Set()) => {
-    (siteIdsByCategory.get(Number(cat.id)) || []).forEach(id => acc.add(id));
-    (cat.children || []).forEach(child => collectCategorySiteIds(child, acc));
-    return acc;
-  };
-  const railItemMarkup = (cat, level = 0) => {
-    const isActive = catalogExists && String(cat.id) === String(requestedCatalogId);
-    const hasActiveChild = Boolean(cat.children?.some(child => catalogExists && String(child.id) === String(requestedCatalogId)));
-    const childMarkup = cat.children?.length
-      ? `<div class="rail-children">${cat.children.map(child => railItemMarkup(child, level + 1)).join('')}</div>`
-      : '';
-    const classNames = [
-      'rail-item',
-      level > 0 ? 'rail-item-child' : 'rail-item-root',
-      isActive ? 'active' : '',
-      hasActiveChild ? 'has-active-child' : '',
-    ].filter(Boolean).join(' ');
-    const siteCount = collectCategorySiteIds(cat).size;
-    return `
-      <a href="?catalog=${encodeURIComponent(String(cat.id))}" data-id="${cat.id}" title="${escapeHTML(cat.catelog)}"
-        class="${classNames}"
-        aria-label="${escapeHTML(cat.catelog)}"${isActive ? ' aria-current="page"' : ''}>
-        <span class="rail-icon-box">${renderIconSvg(pickCategoryIcon(cat.catelog, cat.icon), railIconClass)}</span>
-        <span class="rail-label">${escapeHTML(cat.catelog)}</span>
-        ${siteCount > 0 ? `<span class="rail-count">${siteCount}</span>` : ''}
-      </a>${childMarkup}`;
-  };
-  const catalogLinkMarkup = rootCategories.map(cat => railItemMarkup(cat)).join('');
 
-  // === 11. 计算 Grid 列数 ===
-  // 列数可自定义（桌面 2–12，手机 1–6）。这里把每档列数的完整 Tailwind 类写死成常量表，
-  // 一是保证 tailwind.config 能扫到（不然任意列数的类不会生成），二是保持窄屏自动降级：
-  // md（≥768px）最多 3 列、lg（≥1024px）最多 5 列、xl（≥1280px）才用满配置的列数。
-  const DESKTOP_GRID_CLASS_MAP = {
-    '1': 'md:grid-cols-1 lg:grid-cols-1 xl:grid-cols-1',
-    '2': 'md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2',
-    '3': 'md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3',
-    '4': 'md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4',
-    '5': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-5',
-    '6': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6',
-    '7': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7',
-    '8': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-8',
-    '9': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9',
-    '10': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-10',
-    '11': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-11',
-    '12': 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-12',
-  };
-  const MOBILE_GRID_CLASS_MAP = {
-    '1': 'grid-cols-1',
-    '2': 'grid-cols-2',
-    '3': 'grid-cols-3',
-    '4': 'grid-cols-4',
-    '5': 'grid-cols-5',
-    '6': 'grid-cols-6',
-  };
-  const normalizeGridCols = (value, { min, max, fallback }) => {
-    const cols = Number(String(value ?? '').trim());
-    if (!Number.isInteger(cols) || cols < min || cols > max) return fallback;
-    return String(cols);
-  };
-  const desktopGridCols = normalizeGridCols(S.layout_grid_cols, { min: 2, max: 12, fallback: '4' });
-  const mobileGridCols = normalizeGridCols(S.mobile_layout_grid_cols, { min: 1, max: 6, fallback: '3' });
-  const getMobileGridClass = (cols) => MOBILE_GRID_CLASS_MAP[cols] || MOBILE_GRID_CLASS_MAP['3'];
-  const getDesktopGridClass = (cols) => DESKTOP_GRID_CLASS_MAP[cols] || DESKTOP_GRID_CLASS_MAP['4'];
-  // 图标尺寸（px）：留空表示按风格自适应。这里再兜一次范围，避免库里的脏数据写进 CSS。
-  const normalizeIconSize = (value) => {
-    const size = Number(String(value ?? '').trim());
-    return Number.isFinite(size) && size >= 16 && size <= 120 ? Math.round(size) : '';
-  };
-  const desktopIconSize = normalizeIconSize(S.card_icon_size);
-  const mobileIconSize = normalizeIconSize(S.mobile_card_icon_size);
-  const iconSizeClass = desktopIconSize || mobileIconSize ? 'card-icon-custom' : '';
-  const getCardStyleGridClass = (style, prefix) => {
-    if (style === 'style4') return `${prefix}-card-style4`;
-    if (style === 'style3') return `${prefix}-card-style3`;
-    return style === 'style2' ? `${prefix}-card-style2` : `${prefix}-card-style1`;
-  };
-  const mobileCardStyleClass = getCardStyleGridClass(S.mobile_layout_card_style, 'mobile');
-  const desktopCardStyleClass = getCardStyleGridClass(S.layout_card_style, 'desktop');
-  // 风格四是「左图标 + 标题 + 单行描述」的横条卡，需要铺满整格，不再居中收缩
-  const isCompactStyle = S.layout_card_style === 'style4';
-  let gridClass = `grid ${getMobileGridClass(mobileGridCols)} ${getDesktopGridClass(desktopGridCols)} ${mobileCardStyleClass} ${desktopCardStyleClass} ${iconSizeClass} gap-3 sm:gap-4 ${isCompactStyle ? 'justify-items-stretch' : 'justify-items-center'}`.replace(/\s+/g, ' ').trim();
+  // === 10. 计算 Grid 列数与图标尺寸 ===
+  // 列数档位、窄屏自动降级（md≤3 / lg≤5 / xl 用满）、风格类名都在 home-layout 里。
+  const { gridClass, desktopIconSize, mobileIconSize } = buildCardGridLayout(S);
+
+  // === 11. 生成首页分组区块 ===
 
   // === 11b. 生成首页分组区块 ===
   // 每个分类一块白卡（块头：主色竖条 + 分类名 + 数量），块内是紧凑卡片网格。
@@ -737,7 +569,10 @@ export async function onRequest(context) {
 
   // 替换所有模板占位符（单次正则匹配 + 映射表）
   const canonicalUrl = `${url.origin}/`;
-  const ogImageUrl = `${url.origin}/favicon.svg`;
+  // 分享卡片用 1200×630 的静态封面（public/img/og-cover.jpg）。
+  // 之前指向 favicon.svg：微信/Twitter 这类平台既不认 SVG，尺寸也远低于推荐值，
+  // 分享出去就是一张模糊小图。
+  const ogImageUrl = `${url.origin}/img/og-cover.jpg`;
   const replacements = {
     'HEADER_CONTENT': headerContent,
     'HEADER_CLASS': headerClass,
