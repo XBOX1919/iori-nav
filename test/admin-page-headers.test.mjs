@@ -74,6 +74,22 @@ test('admin page keeps the injected meta inside head', async () => {
   assert.ok(metaIndex < headEnd, 'csrf meta 必须位于 </head> 之前');
 });
 
+test('admin page hides internal error details when the template cannot be loaded', async () => {
+  const env = createEnv();
+  env.ASSETS.fetch = async () => {
+    throw new Error('KV binding NAV_AUTH is unavailable on 10.0.0.8');
+  };
+
+  const response = await onRequestGet({ request: createRequest(), env });
+  const body = await response.text();
+
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.ok(response.headers.get('x-error-id'), '应返回可供日志对照的 errorId');
+  assert.equal(body.includes('10.0.0.8'), false, '内部地址 / 绑定名不能回传给客户端');
+  assert.match(body, /管理页面加载失败/);
+});
+
 test('admin page clears the cookie and redirects when the csrf token is gone', async () => {
   // 会话还在、但 KV 里的 csrf token 已失效（例如服务端清理过）：
   // 必须回登录页并清 cookie，否则用户会停在后台、所有写操作静默 403。

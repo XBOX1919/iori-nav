@@ -58,7 +58,16 @@ export async function onRequestGet(context) {
       return new Response('管理页面加载失败', { status: 500 });
     }
   } catch (e) {
-    console.error('Error loading admin page:', e);
-    return new Response('管理页面加载失败: ' + e.message, { status: 500 });
+    // 异常文本可能带出内部路径 / 绑定名，只写日志；客户端拿 errorId 对照 Worker 日志。
+    const errorId = crypto.randomUUID();
+    console.error(`Error loading admin page [${errorId}]:`, e);
+    return new Response('管理页面加载失败，请刷新重试', {
+      status: 500,
+      headers: {
+        'Cache-Control': 'no-store',
+        'Content-Type': 'text/plain; charset=utf-8',
+        'X-Error-Id': errorId,
+      },
+    });
   }
 }

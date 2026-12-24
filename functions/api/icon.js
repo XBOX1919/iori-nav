@@ -20,10 +20,14 @@
 const CACHE_PREFIX = 'https://iori-icon-cache-v4.internal/';
 const CACHE_TTL_SECONDS = 2592000; // 30 天
 const UPSTREAM_TIMEOUT_MS = 3000;
-// 一次图标请求最多在抓取上花这么久：候选源串行重试，若每个都等满 3 秒，
-// 一台慢站能把卡片首屏拖到十几秒。超过预算直接走首字母兑底图，
-// 下次命中缓存前也不会长时间卡住。
+// 一次图标请求最多在抓取上花这么久。候选源并发竞速（见 raceFirstIcon），
+// 同一轮里最快的一个拿到合法图片就返回，慢站在超时预算内不会把后面的轮次挤掉：
+// 目标站自身图标 → 公共图标源 → 首页 HTML 里的 <link rel="icon">。
 const TOTAL_FETCH_BUDGET_MS = 4500;
+// 单轮竞速的上限：目标站自身图标最慢等 1.5 秒，公共源最慢等 1.5 秒，剩余留给 HTML 解析。
+const TIER_BUDGET_MS = 1500;
+// 解析首页 HTML 的预算单独封顶，给「发现图标地址后的下载」留出余量。
+const HTML_SCAN_BUDGET_MS = 1000;
 const MAX_ICON_BYTES = 200 * 1024;
 
 const HOST_PATTERN = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
@@ -136,9 +140,14 @@ export function isSafeIconTarget(rawUrl) {
   return Boolean(normalizeIconHost(parsed.hostname));
 }
 
-async function fetchWithTimeout(url, timeoutMs) {
+async function fetchWithTimeout(url, timeoutMs, externalSignal) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const abortFromOutside = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', abortFromOutside, { once: true });
+  }
   try {
     return await fetch(url, {
       signal: controller.signal,
@@ -152,52 +161,115 @@ async function fetchWithTimeout(url, timeoutMs) {
     });
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener?.('abort', abortFromOutside);
   }
 }
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
-async function fetchPublicResource(url, timeoutMs, hops = 0) {
-  const response = await fetchWithTimeout(url, timeoutMs);
+async function fetchPublicResource(url, timeoutMs, hops = 0, signal = undefined) {
+  const response = await fetchWithTimeout(url, timeoutMs, signal);
   if (!REDIRECT_STATUSES.has(response.status) || hops >= 3) return response;
   const location = response.headers.get('location');
   if (!location) return response;
   const nextUrl = new URL(location, url).toString();
   if (!isSafeIconTarget(nextUrl)) return response;
-  return fetchPublicResource(nextUrl, timeoutMs, hops + 1);
+  return fetchPublicResource(nextUrl, timeoutMs, hops + 1, signal);
 }
 
 /**
- * 按优先级尝试若干上游地址，返回第一个可用的图片响应体
- * @param {string[]} candidates
+ * 抓取单条候选地址并校验响应：只有 2xx、image/*、体积不超限且非空的响应才算拿到图标。
+ * 任何失败（超时、被取消、404、HTML 软 404、类型/体积不对）都返回 null，由调用方换候选。
  * @returns {Promise<{ body: ArrayBuffer, contentType: string }|null>}
  */
-async function pickFirstIcon(candidates, deadline = Date.now() + TOTAL_FETCH_BUDGET_MS) {
-  for (const url of candidates) {
-    if (!isSafeIconTarget(url)) continue;
-    const budget = Math.min(UPSTREAM_TIMEOUT_MS, deadline - Date.now());
-    if (budget <= 0) break;
-    try {
-      const response = await fetchPublicResource(url, budget);
-      if (!response.ok) {
-        continue;
-      }
-      const contentType = (response.headers.get('content-type') || '').toLowerCase();
-      if (!contentType.startsWith('image/')) continue;
+async function fetchIconCandidate(url, timeoutMs, signal) {
+  try {
+    const response = await fetchPublicResource(url, timeoutMs, 0, signal);
+    if (!response.ok) return null;
 
-      const declaredLength = Number(response.headers.get('content-length') || 0);
-      if (declaredLength > MAX_ICON_BYTES) continue;
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.startsWith('image/')) return null;
 
-      const body = await response.arrayBuffer();
-      if (!body || body.byteLength === 0 || body.byteLength > MAX_ICON_BYTES) continue;
+    const declaredLength = Number(response.headers.get('content-length') || 0);
+    if (declaredLength > MAX_ICON_BYTES) return null;
 
-      return { body, contentType: contentType.split(';')[0] || 'image/x-icon' };
-    } catch (e) {
-      // 超时 / DNS 失败 / 证书错误：换下一个上游
-      console.warn(`Icon fetch failed (${url}):`, e?.message || e);
-    }
+    const body = await response.arrayBuffer();
+    if (!body || body.byteLength === 0 || body.byteLength > MAX_ICON_BYTES) return null;
+
+    return { body, contentType: contentType.split(';')[0] || 'image/x-icon' };
+  } catch {
+    // 超时 / 主动取消 / DNS 失败 / 证书错误：这一条当失败，交给同轮其它候选或下一轮
+    return null;
   }
-  return null;
+}
+
+/**
+ * 同一轮候选并发请求，谁先拿到合法图标就返回谁，并立即取消其余仍在下载的请求
+ * （省掉 Workers 子请求预算，也不让慢站拖住响应）。
+ * 全部失败或预算耗尽时返回 null。
+ * @param {string[]} candidates
+ * @param {number} budgetMs
+ * @returns {Promise<{ body: ArrayBuffer, contentType: string }|null>}
+ */
+async function raceFirstIcon(candidates, budgetMs) {
+  const targets = candidates.filter(isSafeIconTarget);
+  if (targets.length === 0 || budgetMs <= 0) return null;
+
+  const groupController = new AbortController();
+  let settled = false;
+  let pending = targets.length;
+
+  return new Promise((resolve) => {
+    const finish = (icon) => {
+      if (settled) return;
+      settled = true;
+      groupController.abort();
+      resolve(icon);
+    };
+
+    targets.forEach(url => {
+      // fetchIconCandidate 自己吞掉异常，永不会 reject
+      fetchIconCandidate(url, budgetMs, groupController.signal).then(icon => {
+        if (icon) {
+          finish(icon);
+          return;
+        }
+        pending -= 1;
+        if (pending === 0) finish(null);
+      });
+    });
+  });
+}
+
+/**
+ * 按「目标站自身图标 → 公共图标源 → 首页 HTML 里的 <link rel="icon">」三轮取图标。
+ * 每轮内部并发竞速，既保留来源优先级（不会被公共源的通用占位图抢先），
+ * 又不会像串行重试那样被一个慢站在超时上耗掉整段预算。
+ */
+async function resolveSiteIcon(host, deadline) {
+  const timeLeft = () => Math.max(0, deadline - Date.now());
+
+  // 第一轮：目标站自己的常见图标路径（最准确）
+  let icon = await raceFirstIcon([
+    `https://${host}/favicon.ico`,
+    `https://${host}/favicon.svg`,
+    `https://${host}/apple-touch-icon.png`,
+  ], Math.min(TIER_BUDGET_MS, timeLeft()));
+  if (icon) return icon;
+
+  // 第二轮：公共图标源（覆盖「自己站点没放 favicon」的情况）
+  icon = await raceFirstIcon([
+    `https://icons.duckduckgo.com/ip3/${host}.ico`,
+    `https://favicon.im/${host}?larger=true`,
+    `https://icon.horse/icon/${host}`,
+    `https://www.google.com/s2/favicons?domain=${host}&sz=64`,
+  ], Math.min(TIER_BUDGET_MS, timeLeft()));
+  if (icon) return icon;
+
+  // 第三轮：解析站点首页 <link rel="icon">，覆盖图标放在非标准路径的站点
+  const discovered = await findIconUrlFromHtml(host, Math.min(deadline, Date.now() + HTML_SCAN_BUDGET_MS));
+  if (!discovered) return null;
+  return raceFirstIcon([discovered], timeLeft());
 }
 
 /**
@@ -273,26 +345,9 @@ export async function onRequestGet(context) {
     }
   }
 
-  // 各轮抓取共用一个总预算，避免多个超时串行叠加。
+  // 各轮抓取共用一个总预算，避免多个超时叠加。
   const deadline = Date.now() + TOTAL_FETCH_BUDGET_MS;
-
-  // 第一轮：常见固定路径 + 公共图标源
-  let icon = await pickFirstIcon([
-    `https://${host}/favicon.ico`,
-    `https://${host}/favicon.svg`,
-    `https://${host}/apple-touch-icon.png`,
-    `https://icons.duckduckgo.com/ip3/${host}.ico`,
-    `https://favicon.im/${host}?larger=true`,
-    `https://icon.horse/icon/${host}`,
-    // 兜底：Google 的 favicon 服务，能覆盖不少「自己站点没放 favicon」的情况
-    `https://www.google.com/s2/favicons?domain=${host}&sz=64`,
-  ]);
-
-  // 第二轮：解析站点首页 <link rel="icon">，覆盖图标放在非标准路径的站点
-  if (!icon) {
-    const discovered = await findIconUrlFromHtml(host, deadline);
-    if (discovered) icon = await pickFirstIcon([discovered], deadline);
-  }
+  const icon = await resolveSiteIcon(host, deadline);
 
   if (!icon) {
     const fallback = letterIconResponse(host);

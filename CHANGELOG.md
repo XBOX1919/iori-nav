@@ -7,6 +7,9 @@
 ## [未发布]
 
 ### 性能
+- 首页按分类分组渲染卡片时，首屏图片优先级改为**跨分组累计**：只有整页前 8 张卡片图标使用 `fetchpriority="high"`，其余（包括后面所有分类）一律 `loading="lazy"`。此前每组都从第 1 张重新计数，分类一多就等于给几十张图片同时标了高优先级，和壁纸抢首屏带宽；前端重渲染本来就是按整页序号算的，这次 SSR 与服务端规则对齐
+- 首页匿名访问的书签查询去掉带参数的 `(is_private = 0 OR ? = 1)` 写法，改为写死 `is_private = 0`，让 SQLite 直接走 `(is_private, sort_order)` 联合索引完成过滤与排序；管理员登录后的全量查询保持原语义。NULL 隐私值在两种写法里都不算公开，行为不变
+- `/api/icon` 图标抓取改为**分轮并发竞速**：目标站自身图标（1.5s 预算）→ 公共图标源（1.5s）→ 解析首页 HTML 找 `<link rel="icon">`（1s）→ 下载发现的图标。同一轮谁先返回合法图片就用谁，并立即取消其余请求；原来 7 个候选串行重试，一个慢站就能耗掉大部分 4.5s 预算，首访卡片图标要等很久或直接落到字母图
 - 默认壁纸全部改为本站自托管：style1/style2 不再外链 peapix，改用压缩后的 `public/img/wallpaper-style1.webp`（159 KB）与 `wallpaper-style2.webp`（116 KB），首屏不再依赖第三方图床的 DNS/TLS 与跨境下载；`/img/*`、`/downloads/*` 加入 `_routes.json` 排除列表，静态文件直接由边缘返回、不再经过 Functions，并给 `/img/*` 下发 30 天浏览器缓存
 - 首页脚本移到 `<head>` 并加 `defer`，下载与 HTML 解析并行且不阻塞解析；`window.IORI_*` 水合数据固定注入到 body 末尾，避免大段内联 JSON 挡住 FCP（defer 脚本在解析完成后才执行，顺序不变）
 - 一言请求延迟到 `requestIdleCallback`（带 800ms 超时兜底）再发起，不再和首屏壁纸、脚本抢网络与主线程；失败隐藏逻辑保持不变
@@ -16,6 +19,7 @@
 
 ### 变更
 - 首页渲染逻辑拆分：外观（主题/网格列数/风格类名）→ `functions/lib/home-layout.js`，分类树与侧栏计数 → `home-categories.js`，左侧栏与「全部」入口 → `home-rail.js`；`functions/index.js` 只留编排
+- `HOME_CACHE_VERSION` 升至 `v69`（SSR 首屏图片优先级输出变化，旧缓存整版作废）
 - `HOME_CACHE_VERSION` 升至 `v68`（侧栏私密分类增加带锁徽标，SSR 输出变化）
 - `HOME_CACHE_VERSION` 升至 `v67`（旧记录：默认壁纸改为自托管 WebP、脚本移到 head+defer、水合数据固定注入 body 末尾；SSR 输出变化，旧缓存整版作废）
 - `HOME_CACHE_VERSION` 升至 `v66`（旧记录：SSR 输出结构变化；本次还改了 CSS，缓存 HTML 里带旧资源版本号，必须整版作废）
@@ -36,6 +40,9 @@
 - 端到端测试凭据自动播种：设置 `E2E_ADMIN_USER` / `E2E_ADMIN_PASS` 时，`scripts/run-e2e.mjs` 会在启动本地服务前把它们写进本次持久化目录的本地 KV（`admin_username` / `admin_password`），不再需要手工执行 `wrangler kv key put`；GitHub Actions 的 `e2e` job 每次运行生成一次性随机密码，后台管理、隐私守卫与 Chrome 扩展同步用例在 CI 上也真正执行而不再跳过（整套 73 项）
 
 ### 修复
+- 首页 `?catalog=` 直达链接（带查询参数、不走共享首页缓存）在 D1 抖动 / 额度打满时也优先返回兜底快照，不再只有无参首页才有降级页
+- 后台管理页加载模板失败时不再把 `e.message` 回传给浏览器（可能带内部地址或绑定名），改为通用提示 + `X-Error-Id` 对照 Worker 日志
+- 「记住上次分类」恢复时校验 localStorage 里的值（只接受 `all` 或纯数字分类 id）：被改坏或旧版本残留的脏值不再拼进 `a[data-id="…"]` 选择器抛异常、拖垮整个分类导航初始化
 - 点击侧栏父分类时，客户端筛选与 SSR 对齐，包含所有子孙分类书签：父分类本身没有直挂书签时不再误报「本分类下暂无书签」，直接展示父分类块和子分类标签（如 AI工具 → AI对话 / 桌面端）供切换；同时修复客户端切换父分类丢子标签的问题
 - 首页侧栏的私密分类（仅登录后可见）右侧徽标改为琥珀色 + 锁图标，并加 `rail-item-private` / `data-private="1"` 标记与深色模式适配，与公开分类明显区分
 - 多分类建表失败后被永久缓存成「已完成」：`ensureSiteCategoryTable` 的 `catch` 里照样把 `ready` 置为 `true`，一次瞬态失败（本地 dev 热重载时 `env.NAV_DB.batch` 短暂不可用即会触发）就让它在这个 isolate 的整条生命周期里不再重试，多分类静默失效、只剩一行容易被忽略的告警。现在失败不缓存、下次请求自动重试、告警只报一次，`batch` 不可用时退化为逐条执行（两条 DDL 幂等，语义等价）

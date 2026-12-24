@@ -68,7 +68,6 @@ export async function onRequest(context) {
   const { request, env } = context;
 
   const isAuthenticated = await isAdminAuthenticated(request, env);
-  const includePrivate = isAuthenticated ? 1 : 0;
 
   // === 1. 缓存检查 ===
   const url = new URL(request.url);
@@ -144,9 +143,14 @@ export async function onRequest(context) {
 
   const settingsKeys = getSettingsKeys();
   const settingsPlaceholders = settingsKeys.map(() => '?').join(',');
-  // sort_order 仅用于 ORDER BY，不参与 SELECT（SQLite 允许）；前端不使用该字段
-  const sitesQuery = `SELECT id, name, url, logo, desc, catelog_id, catelog_name
-                      FROM sites WHERE (is_private = 0 OR ? = 1) ORDER BY sort_order ASC, create_time DESC`;
+  // sort_order 仅用于 ORDER BY，不参与 SELECT（SQLite 允许）；前端不使用该字段。
+  // 匿名与管理员拆成两条查询：匿名写死 `is_private = 0` 才能走 (is_private, sort_order)
+  // 联合索引同时完成过滤与排序；原来的 `(is_private = 0 OR ? = 1)` 带参数 OR 条件
+  // 会让 SQLite 退回整表扫描 + 临时排序。
+  // 隐私语义不变：NULL 在两种写法里都不算公开（`NULL = 0` 为 NULL，不满足条件）。
+  const sitesQuery = isAuthenticated
+    ? 'SELECT id, name, url, logo, desc, catelog_id, catelog_name FROM sites ORDER BY sort_order ASC, create_time DESC'
+    : 'SELECT id, name, url, logo, desc, catelog_id, catelog_name FROM sites WHERE is_private = 0 ORDER BY sort_order ASC, create_time DESC';
 
   // 设置随首页 HTML 一起缓存；查询失败交给中间件，避免缓存不完整页面。
   // D1 瞬时错误在这里重试两次：免费版并发上来以后偶发的限流/内部抖动重试即可恢复。
@@ -156,15 +160,15 @@ export async function onRequest(context) {
       () => Promise.all([
         env.NAV_DB.prepare(categoryQuery).all(),
         env.NAV_DB.prepare(`SELECT key, value FROM settings WHERE key IN (${settingsPlaceholders})`).bind(...settingsKeys).all(),
-        env.NAV_DB.prepare(sitesQuery).bind(includePrivate).all(),
+        env.NAV_DB.prepare(sitesQuery).all(),
         getTemplateHtml(env, request.url)
       ]),
       { label: 'home-render', retries: 2 }
     );
   } catch (error) {
-    // 重试后仍失败：首页优先返回上一次成功渲染的快照，让访问者能打开页面；
-    // 拿不到快照才把错误继续抛给中间件（由它统一出 500 并带 errorId）。
-    if (isHomePage) {
+    // 重试后仍失败：首页（含 ?catalog= 直达链接）优先返回上一次成功渲染的快照，
+    // 让访问者能打开页面；拿不到快照才把错误继续抛给中间件（由它统一出 500 并带 errorId）。
+    if (url.pathname === '/') {
       const staleHtml = await readStaleHomeHtml(env, cacheScope);
       if (staleHtml) {
         console.error('Home render failed, serving stale snapshot:', error?.message || error);
@@ -283,9 +287,15 @@ export async function onRequest(context) {
 
   // === 11b. 生成首页分组区块 ===
   // 每个分类一块白卡（块头：主色竖条 + 分类名 + 数量），块内是紧凑卡片网格。
+  // 卡片序号跨分组累计：只有整页前 8 张首屏图标拿 fetchpriority="high"，其余懒加载。
   const siteGroups = groupSitesByCategory(sites, rootCategories);
+  let renderedCardCount = 0;
   let sitesGridMarkup = sites.length > 0
-    ? renderHomeSections(siteGroups, gridClass, groupSites => renderSiteCards(groupSites, S), {
+    ? renderHomeSections(siteGroups, gridClass, groupSites => {
+        const groupMarkup = renderSiteCards(groupSites, S, { startIndex: renderedCardCount });
+        renderedCardCount += groupSites.length;
+        return groupMarkup;
+      }, {
         activeCatalogId: catalogExists ? String(requestedCatalogId) : '',
       })
     : renderEmptyState(categories.length, S.home_hide_admin);

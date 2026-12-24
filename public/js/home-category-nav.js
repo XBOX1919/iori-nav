@@ -353,6 +353,12 @@
       if (!config.rememberLastCategory || hasCatalogParam || !cardController) return;
 
       let lastId = localStorage.getItem('iori_last_category');
+      // localStorage 里的值可能被手工改坏或来自旧版本：只接受 all 或纯数字分类 id，
+      // 否则后面拼 `a[data-id="..."]` 选择器会直接抛异常，拖垮整个分类导航初始化。
+      if (lastId && !/^(all|\d+)$/.test(lastId)) {
+        localStorage.removeItem('iori_last_category');
+        lastId = null;
+      }
 
       if (!lastId) {
         const match = document.cookie.match(/iori_last_category=(all|\d+)/);

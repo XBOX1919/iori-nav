@@ -72,6 +72,32 @@ test('home page serves the stale snapshot when D1 queries keep failing', async (
   assert.equal(await response.text(), staleHtml);
 });
 
+test('catalog deep links also fall back to the stale snapshot when D1 fails', async () => {
+  const staleHtml = '<html><body>stale-snapshot</body></html>';
+  const response = await onRequest({
+    request: new Request('https://example.com/?catalog=2'),
+    env: {
+      ASSETS: {
+        async fetch() {
+          return new Response('<html><body>template</body></html>');
+        },
+      },
+      NAV_AUTH: createKv({ [getHomeStaleCacheKey('public')]: staleHtml }),
+      NAV_DB: {
+        prepare() {
+          throw new Error('D1_ERROR: too many requests');
+        },
+      },
+    },
+    waitUntil() {},
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('X-Cache'), 'STALE');
+  assert.equal(response.headers.get('X-Degraded'), '1');
+  assert.equal(await response.text(), staleHtml);
+});
+
 test('home page rethrows when D1 fails and no stale snapshot exists', async () => {
   await assert.rejects(onRequest({
     request: new Request('https://example.com/'),

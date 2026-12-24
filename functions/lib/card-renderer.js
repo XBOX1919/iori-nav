@@ -8,14 +8,18 @@ import { escapeHTML } from './utils';
  * 渲染站点卡片网格 HTML
  * @param {Array} sites - 站点数据数组
  * @param {object} settings - 解析后的设置对象
+ * @param {{ startIndex?: number }} [options] - 本组卡片在整页中的起始序号。
+ *   首页按分类分组渲染时每组都会重新调用本函数，首屏图片优先级必须按整页累计，
+ *   否则每个分组的前 8 张都会抢高优先级，下面分类的卡片再也不能懒加载。
  * @returns {string} 站点卡片 HTML 字符串
  */
-export function renderSiteCards(sites, settings) {
+export function renderSiteCards(sites, settings, options = {}) {
   const config = buildCardTemplateConfig(settings);
   const processed = sites.map(site => buildCardViewModel(site));
+  const startIndex = Number.isInteger(options.startIndex) && options.startIndex > 0 ? options.startIndex : 0;
 
   return processed.map((card, index) => {
-    const isAboveFold = index < config.aboveFoldImageCount;
+    const isAboveFold = startIndex + index < config.aboveFoldImageCount;
     const imgLoadingAttrs = isAboveFold ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
 
     if (config.isCompactStyle) {
