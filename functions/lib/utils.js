@@ -14,6 +14,27 @@ export function escapeHTML(str) {
 }
 
 /**
+ * 统一的 500 兜底响应：底层异常只写日志，不把 e.message 回传给客户端。
+ *
+ * D1 / KV / 上游服务的异常文本可能带出表名、SQL 片段或配置细节，
+ * 公开接口不应透出；需要排查时看 Workers 日志里的同一前缀。
+ *
+ * @param {string} prefix 返回给客户端的固定说明（同时作为日志前缀）
+ * @param {unknown} error 原始异常
+ * @param {number} [status=500]
+ */
+export function serverErrorResponse(prefix, error, status = 500) {
+    console.error(`${prefix}:`, error?.message || error);
+    return new Response(JSON.stringify({ code: status, message: prefix }), {
+        status,
+        headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+        },
+    });
+}
+
+/**
  * URL 安全化：严格白名单，仅允许 http/https 协议
  */
 export function sanitizeUrl(url) {

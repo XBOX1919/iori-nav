@@ -1,7 +1,7 @@
 
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../_middleware';
 import { getSettingsKeys, normalizeSettingValueForStorage } from '../lib/settings-parser';
-import { sanitizeUrl } from '../lib/utils';
+import { serverErrorResponse, sanitizeUrl } from '../lib/utils';
 import { validateOpaqueText } from '../lib/validators';
 
 const LAYOUT_SETTING_KEYS = new Set(getSettingsKeys());
@@ -171,7 +171,7 @@ export async function onRequestGet(context) {
         data: {} // No settings yet
       });
     }
-    return errorResponse(`Failed to fetch settings: ${e.message}`, 500);
+    return serverErrorResponse('Failed to fetch settings', e);
   }
 }
 
@@ -263,6 +263,6 @@ export async function onRequestPost(context) {
       message: 'Settings saved'
     });
   } catch (e) {
-    return errorResponse(`Failed to save settings: ${e.message}`, 500);
+    return serverErrorResponse('Failed to save settings', e);
   }
 }

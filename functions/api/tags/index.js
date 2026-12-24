@@ -2,6 +2,7 @@
 // 标签总览与全局删除。单条书签的标签写入走 /api/config 与 /api/config/batch。
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
 import { listTagsWithCounts, normalizeTags, removeTagFromSites, ensureTagTables } from '../../lib/site-tags';
+import { serverErrorResponse } from '../../lib/utils';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -14,7 +15,7 @@ export async function onRequestGet(context) {
     const tags = await listTagsWithCounts(env);
     return jsonResponse({ code: 200, data: tags });
   } catch (e) {
-    return errorResponse(`Failed to list tags: ${e.message}`, 500);
+    return serverErrorResponse('Failed to list tags', e);
   }
 }
 
@@ -46,6 +47,6 @@ export async function onRequestDelete(context) {
 
     return jsonResponse({ code: 200, message: '标签已删除', affected: ids.length });
   } catch (e) {
-    return errorResponse(`Failed to delete tag: ${e.message}`, 500);
+    return serverErrorResponse('Failed to delete tag', e);
   }
 }

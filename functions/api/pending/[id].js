@@ -1,6 +1,6 @@
 // functions/api/pending/[id].js
 import { isAdminAuthenticated, errorResponse, jsonResponse, clearGraphCache, markHomeCacheDirty, normalizeSortOrder } from '../../_middleware';
-import { buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
+import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
 
@@ -101,7 +101,7 @@ export async function onRequestPut(context) {
   } catch (e) {
     if (isSiteUrlConflict(e)) return errorResponse('该 URL 已存在，请勿重复添加', 409);
     console.error('Error approving pending config:', e);
-    return errorResponse(`Failed to approve pending config: ${e.message}`, 500);
+    return serverErrorResponse('Failed to approve pending config', e);
   }
 }
 
@@ -129,6 +129,6 @@ export async function onRequestDelete(context) {
       message: 'Pending config rejected successfully',
     });
   } catch (e) {
-    return errorResponse(`Failed to reject pending config: ${e.message}`, 500);
+    return serverErrorResponse('Failed to reject pending config', e);
   }
 }

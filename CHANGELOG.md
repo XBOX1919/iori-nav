@@ -6,6 +6,12 @@
 
 ## [未发布]
 
+### 安全
+- 所有接口的 500 响应统一走 `serverErrorResponse()`（`functions/lib/utils.js`）：底层异常只写 Workers 日志，不再把 D1 / KV / 上游的 `e.message` 透给客户端
+- `/api/wallpaper`：`cid / start / count` 做数字白名单与上限（count 1–30），改用 `URLSearchParams` 拼上游地址，避免参数注入；上游返回的壁纸地址只放行 `http(s)`
+- `/api/icon`：从目标站点 HTML 里发现的图标地址也要通过公网 `http(s)` 校验（拦内网地址、非常规端口、带凭据地址）；域名先用 WHATWG URL 归一化，拦截 `0x7f.0.0.1` 这类歧义 IP 写法
+- `/api/icon`：多次上游抓取共用 4.5 秒总预算，避免慢站串行超时把图标请求拖到十几秒
+
 ### 新增
 - **多分类书签**：一条书签可挂多个分类（`site_categories` 关联表，最多 8 个），主分类仍是 `sites.catelog_id`，老数据零迁移；后台用多选分类块，第一个为主分类，点 `★` 可改
 - **链接体检**：国外（Worker）+ 国内（浏览器）双视角探测，`404/410/DNS 失败` 自动标红，后台可按死链 / 可疑 / 拒绝访问筛选并批量删除、移动分类、忽略体检
@@ -14,6 +20,10 @@
 - `test/bookmark-html-export.test.mjs`：5 项用例覆盖文件头、层级嵌套、转义、异常数据与图标过滤
 
 ### 变更
+- `npm run check:versions`（`update-versions.js --check`）：只校验不写文件，检查 HTML 里的 `?v=hash` 与资源内容、自动生成文件是否一致；已纳入 `npm run check` 与 CI
+- `package.json` 补上 `engines`（Node >= 20）与 `license`；GitHub Actions 增加 concurrency 与 15 分钟超时
+- 修正过期的静态资源版本号（`admin-preview-cards.css`、`admin-health.js`），重新编译 `tailwind.min.css`，修正文档中已删除目录与构建说明
+- `wrangler` 补进 `devDependencies`：新克隆仓库 `npm install` 后 `npm run dev` 可直接运行（之前缺包会报找不到命令）
 - 隐藏描述时改为**悬停气泡**显示描述（`site-desc-tip`），不再把描述彻底丢掉
 - 风格三（纯图标）网格铺满容器，卡片宽度随视口宽度与系统缩放自动变化（原来固定 92px，宽屏两侧空一大片）；图标用容器查询 `clamp()` 跟随缩放，宽屏最多 74px
 - 风格三标题改两行截断并固定两行高度：同宽度下多显示约一倍字符，卡片高度仍整齐
@@ -28,6 +38,9 @@
 - 删除未再使用的历史素材 `image/`（11 张截图，约 20MB）与 `other/icon-worker.js`
 - 删除 `functions/lib/site-categories.js` 中从未被调用的 `findExistingCategoryIds`
 - 删除体检面板里残留的标签云、标签筛选、创建标签等死代码（约 170 行）
+
+### 测试
+- 新增 `test/api-icon.test.mjs`、`test/api-wallpaper.test.mjs`：覆盖内网图标地址拦截、壁纸参数校验与错误信息不泄露
 
 ### 文档
 - `AGENTS.md` 新增「改动入口地图」：按需求（首页 / 后台 / 分类 / 体检 / 同步 / 设置 / 迁移）列出该改哪个文件、连带要改什么、交付前自检命令，以及已废弃概念清单

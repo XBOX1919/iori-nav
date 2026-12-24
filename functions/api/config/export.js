@@ -2,6 +2,7 @@
 import { isAdminAuthenticated, errorResponse } from '../../_middleware';
 import { fetchBookmarkExport } from '../../lib/bookmark-export';
 import { buildNetscapeBookmarkHtml } from '../../lib/bookmark-html-export';
+import { serverErrorResponse } from '../../lib/utils';
 
 const HTML_FORMATS = new Set(['html', 'bookmark', 'bookmarks']);
 
@@ -45,6 +46,6 @@ export async function onRequestGet(context) {
       }
     });
   } catch (e) {
-    return errorResponse(`Failed to export config: ${e.message}`, 500);
+    return serverErrorResponse('Failed to export config', e);
   }
 }

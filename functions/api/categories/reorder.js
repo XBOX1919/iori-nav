@@ -1,4 +1,5 @@
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
+import { serverErrorResponse } from '../../lib/utils';
 
 const REORDER_CHUNK_SIZE = 100;
 
@@ -48,7 +49,7 @@ export async function onRequestPost(context) {
       message: `成功更新 ${items.length} 个分类的排序`
     });
   } catch (e) {
-    return errorResponse(`保存分类排序失败: ${e.message}`, 500);
+    return serverErrorResponse('保存分类排序失败', e);
   } finally {
     if (dbMayHaveChanged) {
       await markHomeCacheDirty(env, 'all');

@@ -1,6 +1,6 @@
 // functions/api/config/import.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
-import { buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
+import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import {
     normalizeBookmarkDesc,
@@ -305,7 +305,7 @@ export async function onRequestPost(context) {
   } catch (error) {
     if (isPrivateParentConflict(error)) return errorResponse('导入期间父分类已转为私密，部分内容可能已导入，请刷新后重试', 409);
     if (isSiteUrlConflict(error)) return errorResponse('导入期间有相同 URL 写入，请刷新后重试', 409);
-    return errorResponse(`Failed to import config: ${error.message}`, 500);
+    return serverErrorResponse('Failed to import config', error);
   } finally {
     // 成功、抛错、早返回三种出口共用这一次打标：
     // 失败时数据库可能已部分变更，成功时要让写入期间读到中间态的首页渲染失效。

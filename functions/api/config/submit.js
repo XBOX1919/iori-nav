@@ -4,6 +4,7 @@ import { consumeRateLimit, getClientIp, RATE_LIMIT_UNAVAILABLE_MESSAGE } from '.
 import { normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { verifyTurnstileToken } from '../../lib/turnstile';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
+import { serverErrorResponse } from '../../lib/utils';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -64,6 +65,6 @@ export async function onRequestPost(context) {
       message: 'Config submitted successfully, waiting for admin approve',
     }, 201);
   } catch (e) {
-    return errorResponse(`Failed to submit config: ${e.message}`, 500);
+    return serverErrorResponse('Failed to submit config', e);
   }
 }

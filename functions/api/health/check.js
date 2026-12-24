@@ -13,6 +13,7 @@ import {
   SYSTEM_TAG_SKIP,
 } from '../../lib/site-tags';
 import { probeBatch, isConfirmedDead, MAX_SITES_PER_REQUEST } from '../../lib/link-health';
+import { serverErrorResponse } from '../../lib/utils';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -137,7 +138,7 @@ export async function onRequestPost(context) {
       },
     });
   } catch (e) {
-    return errorResponse(`链接体检失败: ${e.message}`, 500);
+    return serverErrorResponse('链接体检失败', e);
   }
 }
 

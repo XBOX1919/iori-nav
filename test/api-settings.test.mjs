@@ -768,5 +768,6 @@ test('GET /api/settings surfaces real DB failures instead of faking empty settin
 
   assert.equal(response.status, 500);
   assert.equal(body.code, 500);
-  assert.match(body.message, /timed out/);
+  assert.match(body.message, /Failed to fetch settings/);
+  assert.doesNotMatch(body.message, /timed out|SELECT key, value FROM settings/);
 });

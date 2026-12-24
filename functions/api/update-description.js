@@ -1,6 +1,6 @@
 // functions/api/update-description.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../_middleware';
-import { buildFaviconUrl } from '../lib/utils';
+import { serverErrorResponse, buildFaviconUrl } from '../lib/utils';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeOptionalBookmarkUrl } from '../lib/validators';
 
 export async function onRequestPost(context) {
@@ -58,6 +58,6 @@ export async function onRequestPost(context) {
 
   } catch (e) {
     console.error('Error updating description:', e);
-    return errorResponse(`Failed to update description: ${e.message}`, 500);
+    return serverErrorResponse('Failed to update description', e);
   }
 }

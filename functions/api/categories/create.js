@@ -3,6 +3,7 @@ import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, 
 import { normalizeCategoryName } from '../../lib/validators';
 import { normalizeCategoryIcon } from '../../lib/category-icons';
 import { insertCategory, isPrivateParentConflict } from '../../lib/category-write';
+import { serverErrorResponse } from '../../lib/utils';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -65,6 +66,6 @@ export async function onRequestPost(context) {
     }, 201);
   } catch (e) {
     if (isPrivateParentConflict(e)) return errorResponse('父分类已转为私密，请刷新后重试', 409);
-    return errorResponse(`创建分类失败: ${e.message}`, 500);
+    return serverErrorResponse('创建分类失败', e);
   }
 }

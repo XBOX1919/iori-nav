@@ -1,6 +1,7 @@
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
 import { addTagToSites, normalizeTags, purgeSiteRelations, removeTagFromSites } from '../../lib/site-tags';
 import { purgeSiteCategories, resetCategoriesForSites } from '../../lib/site-categories';
+import { serverErrorResponse } from '../../lib/utils';
 
 async function findPrivateCategoriesForSites(env, idChunks) {
   const privateCategories = new Map();
@@ -321,7 +322,7 @@ export async function onRequestPost(context) {
     if (String(e?.message || '').includes('privacy_guard_')) {
       return errorResponse('分类或书签的隐私状态已发生变化，请刷新后重试。', 409);
     }
-    return errorResponse(`批量操作失败: ${e.message}`, 500);
+    return serverErrorResponse('批量操作失败', e);
   } finally {
     if (dbMayHaveChanged) {
       await markHomeCacheDirty(env, 'all');

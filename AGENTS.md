@@ -50,7 +50,7 @@ iori-nav/
 ### 交付前自检（每次改代码都跑）
 
 ```bash
-npm run check          # 语法 + 扩展一致性 + 全部单测
+npm run check                 # 语法 + 扩展一致性 + 资源版本号一致性 + 全部单测
 node scripts/update-versions.js   # 改过 public/js|css 必跑
 ```
 

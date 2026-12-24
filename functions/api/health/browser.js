@@ -6,6 +6,7 @@
 //   fail = 本地网络连不上（可能被墙、也可能是死链，需与国外视角合并判读）
 import { isAdminAuthenticated, errorResponse, jsonResponse } from '../../_middleware';
 import { ensureTagTables } from '../../lib/site-tags';
+import { serverErrorResponse } from '../../lib/utils';
 
 const MAX_ITEMS = 200;
 
@@ -59,6 +60,6 @@ export async function onRequestPost(context) {
       data: { saved: statements.length, ok: statements.length - failCount, fail: failCount },
     });
   } catch (e) {
-    return errorResponse(`保存国内视角结果失败: ${e.message}`, 500);
+    return serverErrorResponse('保存国内视角结果失败', e);
   }
 }

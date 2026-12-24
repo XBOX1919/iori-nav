@@ -12,6 +12,7 @@ import {
   getUtf8ByteLength,
 } from '../../lib/webdav-client';
 import { IMPORT_BODY_MAX_BYTES, IMPORT_BODY_MAX_MB } from '../../lib/validators';
+import { serverErrorResponse } from '../../lib/utils';
 
 const WEBDAV_KEYS = ['webdav_url', 'webdav_username', 'webdav_password', 'webdav_dir'];
 
@@ -170,7 +171,7 @@ export async function onRequestPost(context) {
       },
     });
   } catch (e) {
-    return errorResponse(`备份失败: ${e.message}`, 500);
+    return serverErrorResponse('备份失败', e);
   }
 }
 
@@ -222,7 +223,7 @@ export async function onRequestGet(context) {
       },
     });
   } catch (e) {
-    return errorResponse(`获取备份列表失败: ${e.message}`, 500);
+    return serverErrorResponse('获取备份列表失败', e);
   }
 }
 
@@ -264,7 +265,7 @@ export async function onRequestDelete(context) {
       data: { filename },
     });
   } catch (e) {
-    return errorResponse(`删除备份失败: ${e.message}`, 500);
+    return serverErrorResponse('删除备份失败', e);
   }
 }
 
@@ -323,6 +324,6 @@ async function downloadBackup({ config, baseUrl, password, filename }) {
       },
     });
   } catch (e) {
-    return errorResponse(`下载备份失败: ${e.message}`, 500);
+    return serverErrorResponse('下载备份失败', e);
   }
 }

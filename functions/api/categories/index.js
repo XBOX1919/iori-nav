@@ -1,6 +1,6 @@
 // functions/api/categories/index.js
 import { isAdminAuthenticated, isSubmissionEnabled, errorResponse, jsonResponse } from '../../_middleware';
-import { parsePagination } from '../../lib/utils';
+import { serverErrorResponse, parsePagination } from '../../lib/utils';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -50,6 +50,6 @@ export async function onRequestGet(context) {
       pageSize
     });
   } catch (e) {
-    return errorResponse(`Failed to fetch categories: ${e.message}`, 500);
+    return serverErrorResponse('Failed to fetch categories', e);
   }
 }

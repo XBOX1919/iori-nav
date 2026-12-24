@@ -1,4 +1,5 @@
 import { isAdminAuthenticated, errorResponse, jsonResponse, clearHomeCache, clearHomeCacheDirty, clearGraphCache } from '../../_middleware';
+import { serverErrorResponse } from '../../lib/utils';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -25,6 +26,6 @@ export async function onRequestPost(context) {
     response.headers.append('Set-Cookie', 'iori_cache_private_stale=; Path=/; Max-Age=0; SameSite=Lax');
     return response;
   } catch (e) {
-    return errorResponse(`Failed to clear cache: ${e.message}`, 500);
+    return serverErrorResponse('Failed to clear cache', e);
   }
 }

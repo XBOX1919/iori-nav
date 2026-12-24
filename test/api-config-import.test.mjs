@@ -708,7 +708,7 @@ test('import marks the home cache dirty when a site batch fails midway', async (
   const body = await response.json();
 
   assert.equal(response.status, 500);
-  assert.match(body.message, /D1 batch failed/);
+  assert.equal(body.message, 'Failed to import config', '底层异常文本不应透给客户端');
   assert.equal(env.NAV_AUTH.store.has(getHomeDirtyKey('public')), true);
   assert.equal(env.NAV_AUTH.store.has(getHomeDirtyKey('private')), true);
   assert.equal(

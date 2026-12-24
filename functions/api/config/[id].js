@@ -1,6 +1,6 @@
 // functions/api/config/[id].js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
-import { buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
+import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
 import { getTagsBySiteIds, normalizeTags, purgeSiteRelations, setTags } from '../../lib/site-tags';
@@ -147,7 +147,7 @@ export async function onRequestPut(context) {
     });
   } catch (e) {
     if (isSiteUrlConflict(e)) return errorResponse('该 URL 已存在，请勿重复添加', 409);
-    return errorResponse(`Failed to update config: ${e.message}`, 500);
+    return serverErrorResponse('Failed to update config', e);
   }
 }
 
@@ -181,6 +181,6 @@ export async function onRequestDelete(context) {
       del
     });
   } catch (e) {
-    return errorResponse(`Failed to delete config: ${e.message}`, 500);
+    return serverErrorResponse('Failed to delete config', e);
   }
 }

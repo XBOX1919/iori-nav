@@ -2,13 +2,18 @@
   "name": "iori-nav",
   "private": true,
   "description": "书签导航站点 - 基于 Cloudflare 全家桶",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "prepare": "husky",
     "predev": "node scripts/update-versions.js && npm run build:extension",
     "dev": "wrangler pages dev",
-    "check": "npm run check:syntax && npm run check:extension && npm test",
+    "check": "npm run check:syntax && npm run check:extension && npm run check:versions && npm test",
     "check:syntax": "node scripts/check-syntax.js",
     "check:extension": "node scripts/build-extension.js --check",
+    "check:versions": "node scripts/update-versions.js --check",
     "test": "node --no-warnings --loader ./scripts/node-extensionless-loader.mjs --test \"test/**/*.test.mjs\"",
     "version": "node scripts/update-versions.js",
     "hash-password": "node scripts/hash-admin-password.js",
@@ -22,6 +27,7 @@
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "husky": "^9.1.7",
-    "tailwindcss": "^3.4.17"
+    "tailwindcss": "^3.4.17",
+    "wrangler": "^4.177.0"
   }
 }

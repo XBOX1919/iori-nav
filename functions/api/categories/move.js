@@ -17,6 +17,7 @@ import {
   listChildIds,
   wouldCreateCycle,
 } from '../../lib/category-tree';
+import { serverErrorResponse } from '../../lib/utils';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -117,7 +118,7 @@ export async function onRequestPost(context) {
       return errorResponse('父分类已转为私密，请刷新后重试', 409);
     }
     console.error('Failed to move category:', e);
-    return errorResponse(`移动分类失败: ${e.message}`, 500);
+    return serverErrorResponse('移动分类失败', e);
   } finally {
     if (dbMayHaveChanged) {
       await markHomeCacheDirty(env, 'all');

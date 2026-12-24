@@ -2,6 +2,7 @@
 // 体检结果查询：默认返回出国视角的结果，并按站点名/URL 关联出书签信息。
 import { isAdminAuthenticated, errorResponse, jsonResponse } from '../../_middleware';
 import { ensureTagTables, getTagsBySiteIds } from '../../lib/site-tags';
+import { serverErrorResponse } from '../../lib/utils';
 
 const LEVELS = new Set(['ok', 'blocked', 'error', 'dead', 'timeout']);
 
@@ -70,6 +71,6 @@ export async function onRequestGet(context) {
 
     return jsonResponse({ code: 200, data: { scope, tag: tag || null, summary, total: rows.length, results: rows } });
   } catch (e) {
-    return errorResponse(`Failed to load health results: ${e.message}`, 500);
+    return serverErrorResponse('Failed to load health results', e);
   }
 }

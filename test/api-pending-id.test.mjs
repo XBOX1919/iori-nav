@@ -123,7 +123,7 @@ test('PUT /api/pending/:id leaves no partial write when the batch fails', async 
   const body = await response.json();
 
   assert.equal(response.status, 500);
-  assert.match(body.message, /D1 batch failed/);
+  assert.equal(body.message, 'Failed to approve pending config', '底层异常文本不应透给客户端');
   assert.equal(calls.filter(call => call.kind === 'batch').length, 1);
   assert.equal(env.NAV_AUTH.store.has(getHomeDirtyKey('public')), false, '全部回滚时不该打脏标记');
 });

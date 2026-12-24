@@ -1,6 +1,6 @@
 // functions/api/config/index.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
-import { escapeLikePattern, buildFaviconUrl, normalizeUrlKey, parsePagination } from '../../lib/utils';
+import { serverErrorResponse, escapeLikePattern, buildFaviconUrl, normalizeUrlKey, parsePagination } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
 import { getTagsBySiteIds, normalizeTags, setTags } from '../../lib/site-tags';
@@ -133,7 +133,7 @@ export async function onRequestGet(context) {
       pageSize
     });
   } catch (e) {
-    return errorResponse(`Failed to fetch config data: ${e.message}`, 500);
+    return serverErrorResponse('Failed to fetch config data', e);
   }
 }
 
@@ -223,6 +223,6 @@ export async function onRequestPost(context) {
     }, 201);
   } catch (e) {
     if (isSiteUrlConflict(e)) return errorResponse('该 URL 已存在，请勿重复添加', 409);
-    return errorResponse(`Failed to create config: ${e.message}`, 500);
+    return serverErrorResponse('Failed to create config', e);
   }
 }

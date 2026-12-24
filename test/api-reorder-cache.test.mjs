@@ -95,7 +95,7 @@ test('category reorder marks the home cache dirty when a chunk fails midway', as
   const body = await response.json();
 
   assert.equal(response.status, 500);
-  assert.match(body.message, /D1 batch failed/);
+  assert.equal(body.message, '保存分类排序失败', '底层异常文本不应透给客户端');
   assert.equal(env.NAV_AUTH.store.has(getHomeDirtyKey('public')), true);
   assert.equal(env.NAV_AUTH.store.has(getHomeDirtyKey('private')), true);
   assert.equal(
@@ -137,7 +137,7 @@ test('site reorder marks the home cache dirty when a chunk fails midway', async 
   const body = await response.json();
 
   assert.equal(response.status, 500);
-  assert.match(body.message, /D1 batch failed/);
+  assert.equal(body.message, '批量操作失败', '底层异常文本不应透给客户端');
   assert.equal(env.NAV_AUTH.store.has(getHomeDirtyKey('public')), true);
   assert.equal(
     events.filter(event => event === `dirty:${getHomeDirtyKey('public')}`).length,

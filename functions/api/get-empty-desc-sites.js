@@ -1,5 +1,6 @@
 // functions/api/get-empty-desc-sites.js
 import { isAdminAuthenticated, errorResponse, jsonResponse } from '../_middleware';
+import { serverErrorResponse } from '../lib/utils';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -23,6 +24,6 @@ export async function onRequestGet(context) {
 
   } catch (e) {
     console.error('Error fetching sites with empty description:', e);
-    return errorResponse(`Failed to fetch sites: ${e.message}`, 500);
+    return serverErrorResponse('Failed to fetch sites', e);
   }
 }

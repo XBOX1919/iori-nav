@@ -1,5 +1,6 @@
 import { isAdminAuthenticated, errorResponse, jsonResponse } from '../_middleware';
 import { resolveWorkersAiModel } from '../lib/workers-ai-models';
+import { serverErrorResponse } from '../lib/utils';
 
 // 超时必须明显小于平台侧的请求上限，否则平台会先返回它自己的错误页，
 // 我们写的 504「AI 请求超时」永远不会被用户看到。25 秒留出安全余量。
@@ -431,6 +432,6 @@ export async function onRequestPost(context) {
         if (e?.name === 'TimeoutError' || e?.name === 'AbortError') {
             return errorResponse('AI 请求超时，请稍后重试', 504);
         }
-        return errorResponse(`Server Error: ${e.message}`, 500);
+        return serverErrorResponse('Server Error', e);
     }
 }

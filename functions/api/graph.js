@@ -1,6 +1,7 @@
 // functions/api/graph.js
 // 关系图谱数据接口：分类树 + 站点归属构成节点与边
 import { isAdminAuthenticated, errorResponse, getGraphCacheGeneration } from '../_middleware';
+import { serverErrorResponse } from '../lib/utils';
 
 const GRAPH_TOTAL_NODE_LIMIT = 600;
 const GRAPH_CATEGORY_LIMIT = 300;
@@ -144,6 +145,6 @@ export async function onRequestGet(context) {
       },
     });
   } catch (e) {
-    return errorResponse(`Failed to build graph: ${e.message}`, 500);
+    return serverErrorResponse('Failed to build graph', e);
   }
 }

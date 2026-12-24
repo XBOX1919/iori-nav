@@ -5,6 +5,7 @@ import { normalizeCategoryIcon } from '../../lib/category-icons';
 import { isPrivateParentConflict } from '../../lib/category-write';
 import { buildPrivateDescendantStatements } from '../../lib/privacy-guard';
 import { isCycleGuardError, listChildIds, listSubtreeIds, wouldCreateCycle } from '../../lib/category-tree';
+import { serverErrorResponse } from '../../lib/utils';
 
 export async function onRequestPut(context) {
   const { request, env, params } = context;
@@ -173,6 +174,6 @@ export async function onRequestPut(context) {
     if (isPrivateParentConflict(e)) return errorResponse('父分类已转为私密，请刷新后重试', 409);
     // 其他错误保留原始信息：既回给调用方，也留一条服务端日志。
     console.error('Failed to process category request:', e);
-    return errorResponse(`Failed to process category request: ${e.message}`, 500);
+    return serverErrorResponse('Failed to process category request', e);
   }
 }

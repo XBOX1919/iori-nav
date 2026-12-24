@@ -20,6 +20,10 @@
 const CACHE_PREFIX = 'https://iori-icon-cache-v3.internal/';
 const CACHE_TTL_SECONDS = 2592000; // 30 天
 const UPSTREAM_TIMEOUT_MS = 3000;
+// 一次图标请求最多在抓取上花这么久：候选源串行重试，若每个都等满 3 秒，
+// 一台慢站能把卡片首屏拖到十几秒。超过预算直接走首字母兑底图，
+// 下次命中缓存前也不会长时间卡住。
+const TOTAL_FETCH_BUDGET_MS = 4500;
 const MAX_ICON_BYTES = 200 * 1024;
 
 const HOST_PATTERN = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
@@ -95,11 +99,41 @@ export function normalizeIconHost(rawValue) {
 
   host = host.toLowerCase().replace(/\.$/, '');
   if (!host || host.length > 253) return null;
+
+  // 用 WHATWG URL 归一化一次：能识破 `0x7f.0.0.1`、`2130706433` 这类
+  // 依赖解析器歧义的 IP 写法，避免绕过下面的 IP / 内网判断。
+  try {
+    host = new URL(`https://${host}`).hostname.toLowerCase().replace(/\.$/, '');
+  } catch {
+    return null;
+  }
+
+  if (!host || host.length > 253) return null;
   if (IPV4_PATTERN.test(host) || IPV6_PATTERN.test(host)) return null;
   if (BLOCKED_HOST_PATTERN.test(host)) return null;
   if (!HOST_PATTERN.test(host)) return null;
 
   return host;
+}
+
+/**
+ * 校验待抓取的图标地址（尤其是从目标站点 HTML 里发现的地址）。
+ * 远端页面可以把 <link rel="icon"> 写成任意地址，若不校验就能借本代理探测内网。
+ * @param {string} rawUrl
+ * @returns {boolean}
+ */
+export function isSafeIconTarget(rawUrl) {
+  if (!rawUrl) return false;
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl).trim());
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') return false;
+  return Boolean(normalizeIconHost(parsed.hostname));
 }
 
 async function fetchWithTimeout(url, timeoutMs) {
@@ -126,10 +160,13 @@ async function fetchWithTimeout(url, timeoutMs) {
  * @param {string[]} candidates
  * @returns {Promise<{ body: ArrayBuffer, contentType: string }|null>}
  */
-async function pickFirstIcon(candidates) {
+async function pickFirstIcon(candidates, deadline = Date.now() + TOTAL_FETCH_BUDGET_MS) {
   for (const url of candidates) {
+    if (!isSafeIconTarget(url)) continue;
+    const budget = Math.min(UPSTREAM_TIMEOUT_MS, deadline - Date.now());
+    if (budget <= 0) break;
     try {
-      const response = await fetchWithTimeout(url, UPSTREAM_TIMEOUT_MS);
+      const response = await fetchWithTimeout(url, budget);
       if (!response.ok) {
         // 有些站点 favicon 返回 3xx 到 CDN，这里只接受同协议的直接跳转一次
         continue;
@@ -157,9 +194,11 @@ async function pickFirstIcon(candidates) {
  * 不少站点把图标放在 /assets/xxx.png 这类非标准路径，只试 /favicon.ico 会一无所获。
  * @returns {Promise<string|null>}
  */
-async function findIconUrlFromHtml(host) {
+async function findIconUrlFromHtml(host, deadline = Date.now() + TOTAL_FETCH_BUDGET_MS) {
   try {
-    const response = await fetchWithTimeout(`https://${host}/`, UPSTREAM_TIMEOUT_MS);
+    const budget = Math.min(UPSTREAM_TIMEOUT_MS, deadline - Date.now());
+    if (budget <= 0) return null;
+    const response = await fetchWithTimeout(`https://${host}/`, budget);
     if (!response.ok) return null;
 
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
@@ -188,9 +227,16 @@ async function findIconUrlFromHtml(host) {
     scored.sort((a, b) => b.score - a.score);
 
     const href = scored[0].href;
-    if (/^https?:\/\//i.test(href)) return href;
-    if (href.startsWith('//')) return `https:${href}`;
-    return new URL(href, `https://${host}/`).toString();
+    let resolved;
+    if (/^https?:\/\//i.test(href)) {
+      resolved = href;
+    } else if (href.startsWith('//')) {
+      resolved = `https:${href}`;
+    } else {
+      resolved = new URL(href, `https://${host}/`).toString();
+    }
+
+    return isSafeIconTarget(resolved) ? resolved : null;
   } catch (e) {
     console.warn(`Icon html scan failed (${host}):`, e?.message || e);
     return null;
@@ -216,6 +262,9 @@ export async function onRequestGet(context) {
     }
   }
 
+  // 各轮抓取共用一个总预算，避免多个超时串行叠加。
+  const deadline = Date.now() + TOTAL_FETCH_BUDGET_MS;
+
   // 第一轮：常见固定路径 + 公共图标源
   let icon = await pickFirstIcon([
     `https://${host}/favicon.ico`,
@@ -228,8 +277,8 @@ export async function onRequestGet(context) {
 
   // 第二轮：解析站点首页 <link rel="icon">，覆盖图标放在非标准路径的站点
   if (!icon) {
-    const discovered = await findIconUrlFromHtml(host);
-    if (discovered) icon = await pickFirstIcon([discovered]);
+    const discovered = await findIconUrlFromHtml(host, deadline);
+    if (discovered) icon = await pickFirstIcon([discovered], deadline);
   }
 
   if (!icon) {

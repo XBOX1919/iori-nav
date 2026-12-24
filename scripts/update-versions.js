@@ -117,12 +117,12 @@ function buildReplacement(filePath, hash) {
  * 将 functions/lib/wallpaper-defaults.js 同步为前台 public/js/wallpaper-defaults.js
  * 保证默认壁纸 URL 只有一处手改源。
  */
-function syncWallpaperDefaults() {
+function syncWallpaperDefaults({ check = false } = {}) {
   const srcPath = path.join(ROOT_DIR, 'functions/lib/wallpaper-defaults.js');
   const outPath = path.join(ROOT_DIR, 'public/js/wallpaper-defaults.js');
   if (!fs.existsSync(srcPath)) {
     console.warn('  ⚠️  缺少 functions/lib/wallpaper-defaults.js，跳过壁纸默认值同步');
-    return;
+    return false;
   }
 
   const src = fs.readFileSync(srcPath, 'utf8');
@@ -159,23 +159,28 @@ function syncWallpaperDefaults() {
 
   const prev = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
   if (prev !== out) {
+    if (check) {
+      console.error('  ❌ public/js/wallpaper-defaults.js 与源文件不一致，请运行 node scripts/update-versions.js');
+      return true;
+    }
     fs.writeFileSync(outPath, out, 'utf8');
     console.log('  ✅ 已同步 public/js/wallpaper-defaults.js');
-  } else {
-    console.log('  ⏭️  public/js/wallpaper-defaults.js 已是最新');
+    return true;
   }
+  console.log('  ⏭️  public/js/wallpaper-defaults.js 已是最新');
+  return false;
 }
 
 /**
  * 将 functions/lib/category-icons.js（分类离线图标库）同步为 public/js/category-icons.js
  * 保证图标路径只有一处手改源，后台图标选择器与前台侧栏用的是同一份数据。
  */
-function syncCategoryIcons() {
+function syncCategoryIcons({ check = false } = {}) {
   const srcPath = path.join(ROOT_DIR, 'functions/lib/category-icons.js');
   const outPath = path.join(ROOT_DIR, 'public/js/category-icons.js');
   if (!fs.existsSync(srcPath)) {
     console.warn('  ⚠️  缺少 functions/lib/category-icons.js，跳过分类图标库同步');
-    return;
+    return false;
   }
 
   const src = fs.readFileSync(srcPath, 'utf8');
@@ -209,20 +214,27 @@ ${body.trim()}
 
   const prev = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
   if (prev !== out) {
+    if (check) {
+      console.error('  ❌ public/js/category-icons.js 与源文件不一致，请运行 node scripts/update-versions.js');
+      return true;
+    }
     fs.writeFileSync(outPath, out, 'utf8');
     console.log('  ✅ 已同步 public/js/category-icons.js');
-  } else {
-    console.log('  ⏭️  public/js/category-icons.js 已是最新');
+    return true;
   }
+  console.log('  ⏭️  public/js/category-icons.js 已是最新');
+  return false;
 }
 
 /**
  * 主函数
+ * @param {{ check?: boolean }} [options] check 模式只校验不写文件
  */
-function main() {
-  console.log('📦 开始更新静态资源版本号...\n');
-  syncWallpaperDefaults();
-  syncCategoryIcons();
+function main({ check = false } = {}) {
+  console.log(check ? '🔍 校验静态资源版本号...\n' : '📦 开始更新静态资源版本号...\n');
+  let stale = 0;
+  if (syncWallpaperDefaults({ check })) stale++;
+  if (syncCategoryIcons({ check })) stale++;
   console.log('');
   
   let totalUpdated = 0;
@@ -233,6 +245,7 @@ function main() {
     
     if (!fs.existsSync(htmlPath)) {
       console.warn(`⚠️  HTML 文件不存在: ${htmlFile}`);
+      if (check) stale++;
       continue;
     }
     
@@ -244,7 +257,10 @@ function main() {
     for (const asset of assets) {
       const hash = getFileHash(asset.file);
       
-      if (!hash) continue;
+      if (!hash) {
+        if (check) stale++;
+        continue;
+      }
       
       const replacement = buildReplacement(asset.file, hash);
       const oldMatch = html.match(asset.pattern);
@@ -253,15 +269,21 @@ function main() {
         const oldValue = oldMatch[0];
         
         if (oldValue !== replacement) {
-          html = html.replace(asset.pattern, replacement);
-          console.log(`   ✅ ${asset.file.replace('public/', '')} -> ?v=${hash}`);
-          modified = true;
-          totalUpdated++;
+          if (check) {
+            console.error(`   ❌ ${asset.file.replace('public/', '')} 版本号已过期（应为 ?v=${hash}）`);
+            stale++;
+          } else {
+            html = html.replace(asset.pattern, replacement);
+            console.log(`   ✅ ${asset.file.replace('public/', '')} -> ?v=${hash}`);
+            modified = true;
+            totalUpdated++;
+          }
         } else {
           console.log(`   ⏭️  ${asset.file.replace('public/', '')} (未变化)`);
         }
       } else {
         console.log(`   ⚠️  未找到匹配: ${asset.pattern}`);
+        if (check) stale++;
       }
     }
     
@@ -273,14 +295,23 @@ function main() {
     console.log('');
   }
   
+  if (check) {
+    if (stale > 0) {
+      console.error(`❌ 静态资源版本号校验失败：${stale} 处需要更新，请运行 node scripts/update-versions.js 后提交`);
+      return { updated: false, files: [], stale, ok: false };
+    }
+    console.log('✨ 静态资源版本号均为最新');
+    return { updated: false, files: [], stale: 0, ok: true };
+  }
+
   // 输出汇总
   if (totalUpdated > 0) {
     console.log(`✨ 完成! 更新了 ${totalUpdated} 个资源版本号`);
     console.log(`📝 修改的文件: ${htmlFilesModified.join(', ')}`);
-    return { updated: true, files: htmlFilesModified };
+    return { updated: true, files: htmlFilesModified, stale: 0, ok: true };
   } else {
     console.log('✨ 完成! 所有资源版本号均为最新，无需更新');
-    return { updated: false, files: [] };
+    return { updated: false, files: [], stale: 0, ok: true };
   }
 }
 
@@ -289,6 +320,9 @@ if (require.main === module) {
   if (process.argv.includes('--staged') || isPostCommit) {
     const { updateStagedVersions } = require('./update-staged-versions');
     updateStagedVersions(ROOT_DIR, HTML_FILES, { isPostCommit });
+  } else if (process.argv.includes('--check')) {
+    const result = main({ check: true });
+    if (!result.ok) process.exit(1);
   } else {
     main();
   }
