@@ -61,6 +61,34 @@ function ensureWranglerConfig() {
   return true;
 }
 
+/**
+ * 设置了 E2E_ADMIN_USER / E2E_ADMIN_PASS 时，把这对一次性测试凭据写进本次
+ * 持久化目录的本地 KV（NAV_AUTH），带凭据的用例就不用再手工播种。
+ * 键名与线上登录读取的一致（admin_username / admin_password），每次运行覆盖。
+ * 两个变量都没设置时不写，相关用例按原有逻辑自动跳过。
+ */
+function seedTestCredentials() {
+  const username = process.env.E2E_ADMIN_USER;
+  const password = process.env.E2E_ADMIN_PASS;
+  if (!username && !password) return;
+  if (!username || !password) {
+    throw new Error('E2E_ADMIN_USER 与 E2E_ADMIN_PASS 需要同时设置');
+  }
+  for (const [key, value] of [['admin_username', username], ['admin_password', password]]) {
+    const result = spawnSync(
+      process.execPath,
+      [wranglerBin, 'kv', 'key', 'put', key, value, '--binding', 'NAV_AUTH', '--local', '--persist-to', persistTo],
+      { cwd: root, encoding: 'utf8' }
+    );
+    if (result.status !== 0) {
+      // 只报键名与输出末尾，不把凭据打进日志
+      const detail = (result.stderr || result.stdout || '').trim().split('\n').slice(-3).join('\n');
+      throw new Error(`写入本地测试管理员 KV 失败（${key}）：${detail || `退出码 ${result.status}`}`);
+    }
+  }
+  console.log(`[e2e] 已把 E2E_ADMIN_USER / E2E_ADMIN_PASS 写入本地 KV（${persistTo}），带凭据的用例将启用`);
+}
+
 /** 整棵进程树回收：Windows 只能靠 taskkill /T，POSIX 用进程组信号。
  *  注意不能用裸 `taskkill`：精简过的环境里 PATH 可能不含 System32，spawnSync 会
  *  静默失败，服务器就成了没人管的遗留进程。 */
@@ -120,6 +148,7 @@ async function main() {
   if (!existsSync(wranglerBin)) throw new Error('未安装 wrangler，请先执行 npm ci');
   if (!existsSync(playwrightBin)) throw new Error('未安装 @playwright/test，请先执行 npm ci');
   ensureWranglerConfig();
+  seedTestCredentials();
 
   const serverArgs = ['pages', 'dev', 'public', '--port', String(port), '--persist-to', persistTo];
 

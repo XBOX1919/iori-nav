@@ -52,9 +52,16 @@ jobs:
       - name: 安装 Chromium
         run: npx playwright install --with-deps chromium
 
-      # scripts/run-e2e.mjs 自己拉起并回收 wrangler 本地服务：仓库里的 wrangler.toml 是
-      # gitignore 的本地配置，CI 上会从 wrangler.example.toml 生成一份临时配置。
-      # 没有配置 E2E_ADMIN_USER / E2E_ADMIN_PASS，依赖后台凭据的用例会自动跳过。
+      # 每次运行生成一次性测试管理员凭据；scripts/run-e2e.mjs 会把它写进本次运行
+      # 独立的本地 KV（.wrangler/e2e-state），仓库里不保存任何固定密码。
+      - name: 生成一次性端到端测试凭据
+        run: |
+          echo "E2E_ADMIN_USER=e2e-admin" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_PASS=e2e-$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+
+      # scripts/run-e2e.mjs 自己拉起并回收 wrangler 本地服务、把上面的凭据播种到
+      # 本地 KV：仓库里的 wrangler.toml 是 gitignore 的本地配置，CI 上会从
+      # wrangler.example.toml 生成一份临时配置。后台管理与扩展同步用例都会真正执行。
       - name: 端到端测试
         run: npm run test:e2e
 

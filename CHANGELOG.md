@@ -28,6 +28,7 @@
 - `fs.cpSync(dir, { recursive: true })` 在本机 node 24.21.0 / Windows 上会让进程直接崩溃（退出码 `0xC0000409`，表现是 Playwright 报 `worker process exited unexpectedly`、用例 0ms 结束且没有任何堆栈）：5 个扩展相关用例改用 `e2e/helpers/copy-directory.mjs` 逐条复制
 - e2e 自管服务器的 wrangler 输出改为完整落盘 `.wrangler/logs/e2e-server-<port>.log`（stdout+stderr），内存保留 8000 字符尾部；服务就绪后若有用例失败，控制台额外打印这段尾部和完整日志路径，偶发失败事后可回溯，不再只有被截断的 4000 字符 stderr
 - `AGENTS.md` 去掉「暂无 lint 工具」的过时说明：ESLint 9 扁平配置与 `npm run lint` 已接入 `npm run check` 和 CI
+- 端到端测试凭据自动播种：设置 `E2E_ADMIN_USER` / `E2E_ADMIN_PASS` 时，`scripts/run-e2e.mjs` 会在启动本地服务前把它们写进本次持久化目录的本地 KV（`admin_username` / `admin_password`），不再需要手工执行 `wrangler kv key put`；GitHub Actions 的 `e2e` job 每次运行生成一次性随机密码，后台管理、隐私守卫与 Chrome 扩展同步用例在 CI 上也真正执行而不再跳过（整套 73 项）
 
 ### 修复
 - 多分类建表失败后被永久缓存成「已完成」：`ensureSiteCategoryTable` 的 `catch` 里照样把 `ready` 置为 `true`，一次瞬态失败（本地 dev 热重载时 `env.NAV_DB.batch` 短暂不可用即会触发）就让它在这个 isolate 的整条生命周期里不再重试，多分类静默失效、只剩一行容易被忽略的告警。现在失败不缓存、下次请求自动重试、告警只报一次，`batch` 不可用时退化为逐条执行（两条 DDL 幂等，语义等价）

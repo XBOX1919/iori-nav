@@ -88,11 +88,13 @@ npm run test:e2e
 # 不要改回 Playwright 的 webServer：它在 Windows 上只能杀掉 npm 包装层，
 # wrangler / workerd 孙进程会残留并握住管道，用例跑完却不打汇总、进程不退出。
 
-# 含后台管理用例（凭据从环境变量读取，未设置时登录相关用例自动跳过）
-# 因为 e2e 用的是独立 state，首次跑后台用例前需要先把凭据播种到该目录：
+# 含后台管理与扩展同步用例（凭据从环境变量读取，未设置时相关用例自动跳过）
+# 设置这两个变量即可：run-e2e.mjs 会在启动本地服务前把凭据写进本次 E2E_PERSIST_TO
+# 的本地 KV（admin_username / admin_password，每次运行覆盖），不用手工播种。
+E2E_ADMIN_USER=xxx E2E_ADMIN_PASS=yyy npm run test:e2e
+# 手动播种（不设环境变量、但仍想让服务端保留某组凭据时）：
 #   npx wrangler kv key put admin_username xxx --binding NAV_AUTH --local --persist-to .wrangler/e2e-state
 #   npx wrangler kv key put admin_password yyy --binding NAV_AUTH --local --persist-to .wrangler/e2e-state
-E2E_ADMIN_USER=xxx E2E_ADMIN_PASS=yyy npm run test:e2e
 
 # 本地执行 SQL
 npx wrangler d1 execute book --local --file=schema.sql
