@@ -9,6 +9,15 @@ wrangler.toml
 test-data.sql
 clear-data.sql
 
+# 本地截图/素材目录（曾经误提交进历史，单个 png 就有 5MB）
+/image/
+
+# 大图与压缩包不进仓库：站点要用的图放 public/img/ 并单独确认体积
+*.psd
+*.ai
+*.zip
+*.7z
+
 # Playwright
 test-results/
 playwright-report/

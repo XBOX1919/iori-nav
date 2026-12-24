@@ -150,10 +150,15 @@
       return cols;
     }
 
-    // 列数必须和 SSR 生成的网格类保持一致（functions/lib/home-layout.js 的 DESKTOP_GRID_CLASS_MAP）：
-    // md 最多 3 列、lg 最多 5 列、xl 才铺满用户配置。之前这里写死 lg:grid-cols-3 / xl:grid-cols-4，
-    // 用户在后台设成 5/6 列时，首屏是对的、前端一重渲染就退回 4 列。
+    // 首选直接复用 SSR 算好的完整类名（window.IORI_LAYOUT_CONFIG.gridClass）：
+    // 列数降级、风格类、自定义图标类（card-icon-custom）都在那一串里，前端不再维护第二份规则。
+    // 只有旧缓存 HTML（没有这个字段）时才走下面的本地拼装兜底；
+    // 兜底串不含 card-icon-custom，等缓存过期换成新 HTML 后自动恢复。
     function buildGridClass() {
+      const ssrGridClass = window.IORI_LAYOUT_CONFIG?.gridClass;
+      if (typeof ssrGridClass === 'string' && /\bgrid\b/.test(ssrGridClass) && ssrGridClass.includes('grid-cols-')) {
+        return ssrGridClass;
+      }
       const mobileCols = normalizeCols(cardConfigSets.mobile?.gridCols, 1, 6, 3);
       const desktopCols = normalizeCols(cardConfigSets.desktop?.gridCols, 2, 12, 4);
       // 桌面与手机的卡片风格是分开配置的，两个类名各取自己那份配置

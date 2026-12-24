@@ -162,6 +162,16 @@ test('home grid applies custom icon size through a CSS variable', async () => {
   assert.match(html, /@media \(min-width: 768px\) \{ #sitesGrid \{ --card-icon-size: 48px; \} \}/);
   assert.match(html, /@media \(max-width: 767px\) \{ #sitesGrid \{ --card-icon-size: 32px; \} \}/);
   assert.doesNotMatch(autoHtml, /card-icon-custom/);
+  // 前端重渲染要复用这串类名，所以它必须整串出现在注入的布局配置里，
+  // 否则「设了图标尺寸 + 一次重渲染」就会丢掉 card-icon-custom。
+  assert.match(html, /"gridClass":"grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 mobile-card-style2 desktop-card-style1 card-icon-custom /);
+});
+
+test('home grid class is injected for the client re-render path', async () => {
+  const html = await renderHome([{ key: 'layout_grid_cols', value: '6' }]);
+
+  // 注入的是 SSR 同一串类名：列数降级规则只维护一份（functions/lib/home-layout.js）
+  assert.match(html, /"gridClass":"grid grid-cols-3 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 /);
 });
 
 test('home grid marks the configured mobile card style', async () => {

@@ -122,6 +122,51 @@ test('sites without any category stay visible instead of being filtered out', as
   for (const width of widths) expect(width).toBeGreaterThan(0);
 });
 
+test('custom icon size survives a client re-render', async ({ page }) => {
+  // 后台设了「图标大小」后，SSR 会把 card-icon-custom 写进网格类名、把 --card-icon-size
+  // 写到 #sitesGrid 上。前端重渲染如果自己另拼一份类名（历史实现就是），这一类名会丢，
+  // 图标立刻回到默认尺寸——用户改了设置，一缩放窗口就「变回去」。
+  const settings = parseSettings([
+    { key: 'card_icon_size', value: '48' },
+    { key: 'layout_card_style', value: 'style1' },
+  ]);
+  const { gridClass } = buildCardGridLayout(settings);
+  const css = ['style.css', 'tailwind.min.css'].map(file => readFileSync(new URL(`../public/css/${file}`, import.meta.url), 'utf8')).join('\n');
+  const groups = groupSitesByCategory(sites, rootCategories);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><style>
+      body { margin: 0; } * { transition: none !important; }
+      .site-card { animation: none !important; opacity: 1 !important; transform: none !important; }
+      @media (min-width: 768px) { #sitesGrid { --card-icon-size: 48px; } }
+    </style><body><main class="main-content"><section class="max-w-7xl mx-auto px-4 sm:px-6 pb-12"><div class="rounded-2xl"><div id="sitesGrid" class="home-sections">${renderHomeSections(groups, gridClass, list => renderSiteCards(list, settings), {})}</div></div></section></main></body>`);
+  await page.evaluate(state => {
+    window.IORI_CARD_CONFIGS = state.configs;
+    window.IORI_SITES = state.cards;
+    window.IORI_GROUPS = state.groups;
+    window.IORI_CATEGORY_PARENTS = state.parents;
+    // 线上由 SSR 注入，这里照抄同一份（前端重渲染会优先复用它）
+    window.IORI_LAYOUT_CONFIG = { gridClass: state.gridClass, ssrCatalogId: 'all' };
+  }, {
+    ...buildCardHydrationState(sites, settings),
+    groups: groups.map(group => ({ id: group.id, name: group.name, directCount: group.directCount || 0, children: group.children || [] })),
+    parents: { 1: 0 },
+    gridClass,
+  });
+  await page.addScriptTag({ path: 'public/js/home-cards.js' });
+  // init() 会强制重渲染一次，等于「已经过一次客户端重绘」
+  await page.evaluate(() => window.IoriHome.createCardController().init());
+
+  const grid = page.locator('[data-group-grid]').first();
+  const icon = grid.locator('.site-icon').first();
+  await expect(grid).toHaveClass(/card-icon-custom/);
+  await expect(icon).toHaveCSS('width', '48px');
+
+  // 跨断点会再触发一次重渲染，自定义图标尺寸仍要保留
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(grid).toHaveClass(/card-icon-custom/);
+  await expect(icon).toHaveCSS('width', '48px');
+});
+
 test('style three keeps its transparent shell throughout the frosted flip animation', async ({ page }) => {
   const css = ['style.css', 'tailwind.min.css'].map(file => readFileSync(new URL(`../public/css/${file}`, import.meta.url), 'utf8')).join('\n');
   const cards = renderSiteCards([{ id: 1, name: 'Example', url: 'https://example.com' }], {

@@ -402,12 +402,14 @@ html.dark .site-card.style-3 {
 }
 
 .card-icon-custom .site-card .site-icon {
-  width: var(--card-icon-size);
+  /* 各风格默认尺寸的特异性更高（`.site-card:not(...) .site-icon`），
+     不加 !important 用户设的图标大小会被压掉，预览与线上都失效 */
+  width: var(--card-icon-size) !important;
   max-width: 100%;
 }
 
 .card-icon-custom .site-card.style-3 .site-icon {
-  width: min(calc(var(--card-icon-size) * 1.7), 100%);
+  width: min(calc(var(--card-icon-size) * 1.7), 100%) !important;
 }
 
 .site-card.style-3 .flex-1 {

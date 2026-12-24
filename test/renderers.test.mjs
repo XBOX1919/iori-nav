@@ -312,6 +312,21 @@ test('four-column mobile cards keep room for the title in home and preview CSS',
   assert.match(previewCss, /\[data-device="mobile"\]\[data-grid-cols="4"\][^{]*\.site-icon[^{]*\{[^}]*width: 1\.25rem !important/);
 });
 
+test('custom icon size CSS outranks the per-style default size', () => {
+  const homeCss = readFileSync('public/css/style.css', 'utf8');
+  const previewCss = readFileSync('public/css/admin-preview-cards.css', 'utf8');
+
+  // 后台「图标大小」写的是 --card-icon-size。各风格自带尺寸的规则特异性更高
+  // （`.site-card:not(.style-2):not(.style-3) .site-icon { 2.5rem }`），
+  // 自定义尺寸不加 !important 就永远被压掉：style1 上设 48px 实际还是 40px。
+  assert.match(homeCss, /\.card-icon-custom \.site-card \.site-icon\s*\{[^}]*width: var\(--card-icon-size\) !important/);
+  assert.match(homeCss, /\.card-icon-custom \.site-card\.style-3 \.site-icon\s*\{[^}]*!important/);
+  assert.match(previewCss, /\.card-icon-custom \.site-card \.site-icon\s*\{[^}]*width: var\(--card-icon-size\) !important/);
+  assert.match(previewCss, /\.card-icon-custom \.site-card\.style-3 \.site-icon\s*\{[^}]*!important/);
+  // 默认尺寸不能被顺手改掉：没设置图标大小时仍走 2.5rem
+  assert.match(homeCss, /\.site-card:not\(\.style-2\):not\(\.style-3\) \.site-icon\s*\{[^}]*width: 2\.5rem/);
+});
+
 test('style three CSS keeps glass on the icon and titles outside the tile', () => {
   const css = readFileSync('public/css/style.css', 'utf8');
 

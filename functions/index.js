@@ -536,6 +536,10 @@ export async function onRequest(context) {
     rememberLastCategory: S.home_remember_last_category,
     // 当前 SSR 已渲染的分类（用于前端 Auto-restore 判断是否可跳过重绘）
     ssrCatalogId: catalogExists ? requestedCatalogId : 'all',
+    // SSR 算好的完整网格类名（列数降级、风格类、自定义图标类都在里面）。
+    // 前端重渲染直接复用它，避免再去维护一份「md≤3 / lg≤5 / xl 铺满」的重复规则——
+    // 之前两边各写一份，后台改列数/图标尺寸后一重渲染就回退。
+    gridClass,
   }).replace(/</g, '\\u003c');
 
   // --- 一次性替换 </head> ---

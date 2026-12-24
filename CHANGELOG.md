@@ -32,6 +32,8 @@
 - 风格三图标尺寸断言过时：图标实际是 `clamp(46px, 34cqw, 74px)` + `max-width: 100%`，320px 四列时卡片内容宽只有约 53px，`56px/60px` 的硬断言必然失败；`e2e/style3-layout.spec.mjs` 改为校验 46–74px 区间与正方形
 - 预览内层网格间距与线上不一致：卡片实际排在 `.preview-group-grid` 里，base 规则是 `0.6rem`，线上是手机 12px / 四列 8px / 桌面 16px（风格三另有一套 clamp），预览一直比线上更挤。现按设备与列数逐档对齐
 - `e2e/card-style-presets.spec.mjs` 仍在找 `input[name="gridCols"]:checked`，后台早已改成数字输入（`#gridColsInput` / `#mobileGridColsInput`）：改为直接断言输入框的值
+- 后台「图标大小」对默认风格（style1）完全无效：各风格自带的尺寸规则特异性更高（`.site-card:not(.style-2):not(.style-3) .site-icon { 2.5rem }`），`.card-icon-custom… .site-icon { var(--card-icon-size) }` 永远被压掉，设 48px 实际仍是 40px。自定义尺寸改用 `!important`（与同文件里 img/div 的处理一致），线上与后台预览同步
+- 自定义图标尺寸在前端重渲染后失效：SSR 把 `card-icon-custom` 写在网格类名里，前端重渲染自己拼类名时漏掉了它。现在 `IORI_LAYOUT_CONFIG` 直接注入 SSR 算好的整串 `gridClass`，前端重渲染优先复用，列数降级/风格类/图标类只维护一份（本地拼装只作为旧缓存 HTML 的兜底）
 - `test/renderers.test.mjs` 里两条 CSS 断言原本在给死选择器背书（断言 `#sitesGrid.grid-cols-*` 存在），改为断言真实生效的 `.sites-grid` 选择器，并新增「四列时标题仍有可用宽度」的回归测试，覆盖首页 CSS 与后台预览 CSS 两套规则
 
 ### 安全

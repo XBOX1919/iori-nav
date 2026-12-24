@@ -746,14 +746,17 @@ html.dark .site-card.style-3 {
   max-height: none;
 }
 
+/* 各风格的默认尺寸（如 `.site-card:not(.style-2):not(.style-3) .site-icon { 2.5rem }`）
+   特异性比这条高，会让用户显式设置的图标大小整条失效（style1 上永远是 40px）。
+   所以和上面的 img/div 一样用 !important：用户设了就由用户说了算。 */
 .card-icon-custom .site-card .site-icon {
-  width: var(--card-icon-size);
+  width: var(--card-icon-size) !important;
   max-width: 100%;
 }
 
 /* 风格三图标外面还有一层白色圆角底，按 1.7 倍留白，视觉上和自动尺寸一致 */
 .card-icon-custom .site-card.style-3 .site-icon {
-  width: min(calc(var(--card-icon-size) * 1.7), 100%);
+  width: min(calc(var(--card-icon-size) * 1.7), 100%) !important;
 }
 
 .site-card.style-3 .flex-1 {
