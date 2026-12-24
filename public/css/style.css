@@ -2739,3 +2739,299 @@ html.dark { --card-background-rgb: 31, 41, 55; }
   .mobile-card-style4 .site-card.style-4 .s4-name { font-size: 13px; }
   .mobile-card-style4 .site-card.style-4 .s4-desc { display: none; }
 }
+
+/* =========================================================
+   手机端首页体验优化（≤767px）
+   1. 头部不再叠加 py-10 与 .home-horizontal-header 的 padding，首屏更早露出书签
+   2. 统计行 / 一言压缩为一行，分组与卡片收紧留白
+   3. 3 列卡片缩小图标并释放内边距，标题和分类徽标不再只剩两三个字
+   4. 顶部悬浮按钮增加玻璃底，触屏点按后不保留 hover 放大
+   ========================================================= */
+@media (max-width: 767px) {
+  /* 1. 头部 */
+  body:not(.mobile-page-style3) > #app-scroll > .main-content > header {
+    padding-top: 2.25rem !important;
+    padding-bottom: 0.75rem !important;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+  body:not(.mobile-page-style3) .home-horizontal-header {
+    padding-block: 0;
+  }
+  body:not(.mobile-page-style3) .home-title-block {
+    margin-bottom: 0.875rem !important;
+  }
+  body:not(.mobile-page-style3) .home-title-block h1 {
+    font-size: 1.625rem;
+    line-height: 1.2;
+    margin-bottom: 0.375rem;
+  }
+  body:not(.mobile-page-style3) .home-title-block p {
+    font-size: 0.78rem;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  body:not(.mobile-page-style3) .home-title-block:empty {
+    margin-bottom: 0 !important;
+  }
+  .search-tabs .search-engine-wrapper {
+    margin-bottom: 0.3rem;
+  }
+
+  /* 2. 统计行 + 一言 */
+  .home-stats-row {
+    margin-top: 0.65rem !important;
+    margin-bottom: 0.65rem !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+  .home-stats-row h2[data-role="list-heading"] {
+    font-size: 1rem;
+    line-height: 1.35;
+    margin-right: 0.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html.dark .home-stats-row h2[data-role="list-heading"] {
+    color: #f3f4f6;
+  }
+  /* 深色模式下卡片边框收淡，避免白描边在深色壁纸上过亮 */
+  html.dark #sitesGrid .site-card:not(.style-3) {
+    border-color: rgba(255, 255, 255, 0.12) !important;
+  }
+  .home-stats-row #hitokoto {
+    max-width: 56%;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    -webkit-line-clamp: 1;
+  }
+
+  /* 3. 内容区与分组 */
+  #app-scroll > .main-content > section {
+    padding-left: 0.625rem !important;
+    padding-right: 0.625rem !important;
+    padding-bottom: 1.5rem !important;
+  }
+  body:not(.custom-wallpaper):not(.mobile-page-style3) #app-scroll > .main-content > section > div {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .home-sections {
+    gap: 10px;
+  }
+  .home-group {
+    padding: 10px 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  }
+  html.dark .home-group {
+    background: rgba(17, 24, 39, 0.58);
+  }
+  .home-group-head {
+    gap: 6px;
+    margin-bottom: 8px;
+    row-gap: 4px;
+  }
+  .home-group-title {
+    gap: 6px;
+    min-width: 0;
+    font-size: 0.86rem;
+    line-height: 1.35;
+  }
+  .home-group-mark {
+    width: 3px;
+    height: 12px;
+  }
+  .home-group-count {
+    order: 2;
+    padding: 0 6px;
+    font-size: 0.68rem;
+    line-height: 1.5;
+  }
+  .home-group-tabs {
+    order: 3;
+    flex-basis: 100%;
+    max-width: 100%;
+    gap: 4px;
+    margin-left: 0;
+    margin-top: 2px;
+  }
+  .hg-tab {
+    padding: 2px 7px;
+    font-size: 0.7rem;
+  }
+
+  /* 4. 卡片网格（只作用于 1/2/3 列；4 列及以上的窄屏紧凑规则仍由原断点负责） */
+  /* 少卡分组自适应铺满（auto-fit 只统计可见卡片，分类页签隐藏的卡片不会占位）：
+     - 3 列设置：窄屏（<约 385px 内容宽）自动降为 2 列，1 张卡时占满整行
+     - 2 列设置：1 张卡时占满整行，其余保持 2 列
+     - 1 列设置：保持单列
+     - 4 列 / 风格三 / 风格四沿用各自原有规则，不在这里改 */
+  .sites-grid.grid-cols-3.mobile-card-style1,
+  .sites-grid.grid-cols-3.mobile-card-style2 {
+    grid-template-columns: repeat(auto-fit, minmax(max(108px, calc((100% - 16px) / 3)), 1fr)) !important;
+  }
+  .sites-grid.grid-cols-2.mobile-card-style1,
+  .sites-grid.grid-cols-2.mobile-card-style2 {
+    grid-template-columns: repeat(auto-fit, minmax(max(126px, calc((100% - 8px) / 2)), 1fr)) !important;
+  }
+  .sites-grid.grid-cols-1.mobile-card-style1,
+  .sites-grid.grid-cols-1.mobile-card-style2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  /* 只显示 1 张卡时改为横向行：图标在左、标题与分类在右，高度从 112px 压到 60px 左右 */
+  .sites-grid:is(.grid-cols-1, .grid-cols-2, .grid-cols-3):not(:has(> .site-card:not([data-tab-hidden="true"]) ~ .site-card:not([data-tab-hidden="true"]))).mobile-card-style2 .site-card.style-2 .flex.items-start {
+    flex-direction: row !important;
+    align-items: center !important;
+    text-align: left !important;
+    min-width: 0;
+  }
+  .sites-grid:is(.grid-cols-1, .grid-cols-2, .grid-cols-3):not(:has(> .site-card:not([data-tab-hidden="true"]) ~ .site-card:not([data-tab-hidden="true"]))).mobile-card-style2 .site-card.style-2 .site-icon {
+    margin-right: 0.7rem !important;
+    margin-bottom: 0 !important;
+  }
+  .sites-grid:is(.grid-cols-1, .grid-cols-2, .grid-cols-3):not(:has(> .site-card:not([data-tab-hidden="true"]) ~ .site-card:not([data-tab-hidden="true"]))).mobile-card-style2 .site-card.style-2 .flex-1 {
+    align-items: flex-start !important;
+    width: auto !important;
+  }
+  .sites-grid:is(.grid-cols-1, .grid-cols-2, .grid-cols-3):not(:has(> .site-card:not([data-tab-hidden="true"]) ~ .site-card:not([data-tab-hidden="true"]))).mobile-card-style2 .site-card.style-2 .site-title {
+    text-align: left !important;
+  }
+  /* 单卡铺满整行后宽度足够，分类徽标不再沿用窄 3 列的 4.25rem 上限 */
+  .sites-grid:is(.grid-cols-1, .grid-cols-2, .grid-cols-3):not(:has(> .site-card:not([data-tab-hidden="true"]) ~ .site-card:not([data-tab-hidden="true"]))).mobile-card-style2 .site-card.style-2 .site-category {
+    max-width: 100%;
+  }
+  .sites-grid:is(.grid-cols-1, .grid-cols-2, .grid-cols-3).mobile-card-style1,
+  .sites-grid:is(.grid-cols-1, .grid-cols-2, .grid-cols-3).mobile-card-style2 {
+    gap: 8px;
+  }
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style2 .site-card-content {
+    padding: 0.625rem 0.5rem;
+  }
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style1 .site-card-content {
+    padding: 0.625rem 0.55rem;
+  }
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style2 .site-card.style-2 .site-icon {
+    margin-bottom: 0.35rem;
+  }
+  .sites-grid.mobile-card-style2.grid-cols-3:not(.card-icon-custom) .site-card.style-2 .site-icon,
+  .sites-grid.mobile-card-style2.grid-cols-3:not(.card-icon-custom) .site-card.style-2 .site-icon img,
+  .sites-grid.mobile-card-style2.grid-cols-3:not(.card-icon-custom) .site-card.style-2 .site-icon div {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+  }
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style2 .site-card.style-2 .inline-flex {
+    margin-top: 0.115rem;
+    margin-bottom: 0;
+  }
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style2 .site-card.style-2 .site-category {
+    max-width: 100%;
+    padding: 1px 6px;
+    font-size: 0.66rem;
+    line-height: 1.35;
+    border-radius: 5px;
+  }
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style1 .site-card:not(.style-2):not(.style-3) .site-icon {
+    width: 2rem !important;
+    height: 2rem !important;
+    margin-right: 0.5rem !important;
+  }
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style1 .site-card:not(.style-2):not(.style-3) .site-icon img,
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style1 .site-card:not(.style-2):not(.style-3) .site-icon div {
+    width: 2rem !important;
+    height: 2rem !important;
+  }
+  .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style1 .site-category {
+    max-width: 100%;
+    padding: 1px 5px;
+    font-size: 0.66rem;
+    line-height: 1.35;
+    border-radius: 5px;
+  }
+
+  /* 5. 顶部悬浮按钮 */
+  .top-action-icon,
+  body.custom-wallpaper .top-action-icon {
+    width: 2.35rem;
+    height: 2.35rem;
+    color: #334155;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    filter: none;
+  }
+  .top-action-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  html.dark .top-action-icon,
+  html.dark body.custom-wallpaper .top-action-icon {
+    color: #e5e7eb;
+    background: rgba(17, 24, 39, 0.62);
+  }
+  #sidebarToggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    padding: 0;
+  }
+  #sidebarToggle svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* 6. 页脚 */
+  #app-scroll > .main-content > footer {
+    padding: 1.1rem 1rem !important;
+    margin-top: auto !important;
+  }
+}
+
+@media (max-width: 767px) and (hover: none) {
+  /* 触屏没有移开鼠标的动作，点按后不保留 hover 缩放 */
+  .site-card:hover {
+    transform: none;
+  }
+  .site-card:not(.style-2):not(.style-3):hover .site-icon {
+    width: 2.5rem;
+    margin-right: 1rem;
+    opacity: 1;
+  }
+  .site-card:not(.style-2):not(.style-3):hover .site-title {
+    transform: none;
+  }
+  .site-card.style-2:hover .site-icon {
+    transform: none;
+  }
+}
+
+@media (max-width: 549px) {
+  /* 左上角有菜单按钮时，标题下移让开固定按钮 */
+  body:not(.mobile-page-style3) > #app-scroll > .main-content > header {
+    padding-top: 3.35rem !important;
+  }
+  #backToTop {
+    right: 14px !important;
+    bottom: 16px !important;
+    width: 44px;
+    height: 44px;
+    padding: 10px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #backToTop svg {
+    width: 20px;
+    height: 20px;
+  }
+}
