@@ -39,6 +39,7 @@ test('子分类的书签归到根分类块，并统计每个子分类的命中�
 
   const ent = groups[0];
   assert.equal(ent.sites.length, 4);
+  assert.equal(ent.directCount, 1);
   assert.deepEqual(ent.children, [
     { id: '2', name: '在线看', count: 2 },
     { id: '3', name: '视频平台', count: 1 },
@@ -53,7 +54,7 @@ test('无分类的书签落到「未分类」块，不会因为父分类归组�
   assert.equal(groups.at(-1).sites.length, 1);
 });
 
-test('分组区块渲染出「全部 + 子分类」标签按钮', () => {
+test('分组区块渲染「父分类直接内容 + 子分类」标签，不再显示聚合全部', () => {
   const groups = groupSitesByCategory(
     [
       { id: 1, name: 'A', categoryIds: [2] },
@@ -64,9 +65,41 @@ test('分组区块渲染出「全部 + 子分类」标签按钮', () => {
   const html = renderHomeSections(groups, 'sites-grid', sites => sites.map(site => `<div data-id="${site.id}"></div>`).join(''));
 
   assert.match(html, /class="home-group"/);
-  assert.match(html, /class="hg-tab is-active" data-hg-tab="all"/);
-  assert.match(html, /data-hg-tab="2"[^>]*>在线看<span class="hg-tab-count">1<\/span>/);
+  assert.match(html, /class="hg-tab hg-tab-parent is-active" data-hg-tab="self" data-hg-kind="parent"[^>]*>娱乐<span class="hg-tab-count">1<\/span>/);
+  assert.match(html, /data-hg-tab="2" data-hg-kind="child"[^>]*>在线看<span class="hg-tab-count">1<\/span>/);
+  assert.doesNotMatch(html, /data-hg-tab="all"/);
   assert.match(html, /data-group-grid="1"/);
+});
+
+test('父分类没有直接书签时不渲染父级空标签，默认选中第一个有内容的子分类', () => {
+  const groups = groupSitesByCategory(
+    [{ id: 1, name: 'A', categoryIds: [2] }],
+    categoryTree
+  );
+  const html = renderHomeSections(groups, 'sites-grid', sites => sites.map(site => `<div data-id="${site.id}"></div>`).join(''));
+
+  assert.doesNotMatch(html, /data-hg-tab="self"/);
+  assert.match(html, /class="hg-tab is-active" data-hg-tab="2"/);
+  assert.match(html, /data-initial-tab="2"/);
+});
+
+test('通过 catalog 打开子分类时点亮对应子标签', () => {
+  const groups = groupSitesByCategory(
+    [
+      { id: 1, name: 'A', categoryIds: [2] },
+      { id: 2, name: 'B', categoryIds: [1] },
+    ],
+    categoryTree
+  );
+  const html = renderHomeSections(
+    groups,
+    'sites-grid',
+    sites => sites.map(site => `<div data-id="${site.id}"></div>`).join(''),
+    { activeCatalogId: '2' }
+  );
+
+  assert.match(html, /class="hg-tab is-active" data-hg-tab="2"/);
+  assert.doesNotMatch(html, /data-hg-tab="self"[^>]*is-active/);
 });
 
 test('分类图标：自定义 key 优先，非法 key 回落名称关键词，名称也没命中用 tag', () => {

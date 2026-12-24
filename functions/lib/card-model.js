@@ -1,4 +1,4 @@
-import { escapeHTML, sanitizeUrl, normalizeDisplayLogoSrc } from './utils';
+import { escapeHTML, sanitizeUrl, sanitizeLogoSrc, buildIconProxyUrl } from './utils';
 import { resolveBackgroundTransparency } from './settings-parser';
 
 function getDeviceSetting(settings, device, key, fallback = '') {
@@ -79,7 +79,12 @@ export function buildCardTemplateConfig(settings = {}, device = 'desktop') {
 export function buildCardViewModel(site) {
   const rawName = site?.name || '未命名';
   const normalizedUrl = sanitizeUrl(site?.url);
-  const normalizedLogo = normalizeDisplayLogoSrc(site?.logo);
+  const storedLogo = sanitizeLogoSrc(site?.logo);
+  const iconProxyUrl = buildIconProxyUrl(normalizedUrl);
+  // 已存 Logo（含旧 faviconsnap 地址）优先交给访客浏览器直接加载；
+  // 加载失败后再由前端切到本站代理，最后才显示首字母。
+  const primaryLogo = storedLogo || iconProxyUrl;
+  const fallbackIconUrl = iconProxyUrl && iconProxyUrl !== primaryLogo ? iconProxyUrl : '';
   const rawCatalog = site?.catelog_name || site?.catelog || '未分类';
   const rawDesc = site?.desc || '暂无描述';
   const tags = Array.isArray(site?.tags) ? site.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [];
@@ -113,7 +118,9 @@ export function buildCardViewModel(site) {
     descHtml: escapeHTML(rawDesc),
     urlHtml: escapeHTML(normalizedUrl),
     displayUrlHtml: escapeHTML(normalizedUrl || '未提供链接'),
-    logoUrlHtml: escapeHTML(normalizedLogo),
+    logoUrlHtml: escapeHTML(primaryLogo),
+    iconFallbackUrlHtml: escapeHTML(fallbackIconUrl),
+    primaryCategoryId: (Array.isArray(site?.categoryIds) && site.categoryIds[0]) || site?.catelog_id || '',
     cardInitialHtml: escapeHTML((rawName.trim().charAt(0) || '站').toUpperCase()),
     hasValidUrl: Boolean(normalizedUrl),
     hasDesc: Boolean(site?.desc),

@@ -11,7 +11,7 @@ import {
   getStyleStr,
   normalizeUrlForStorage,
   normalizeUrlKey,
-  normalizeDisplayLogoSrc,
+  buildIconProxyUrl,
   parsePagination,
   sanitizeStyleColor,
   sanitizeStyleSize,
@@ -45,22 +45,11 @@ test('sanitizeLogoSrc allows same-origin relative icons but not protocol-relativ
   assert.equal(sanitizeLogoSrc('   '), '');
 });
 
-test('display logos migrate only legacy auto-generated icons to the local proxy', () => {
+test('icon proxy URL is derived from site URL and stored logos stay untouched', () => {
   assert.equal(DEFAULT_ICON_API, '/api/icon?url=');
-  assert.equal(
-    normalizeDisplayLogoSrc('https://faviconsnap.com/api/favicon?url=grok.com'),
-    '/api/icon?url=grok.com'
-  );
-  assert.equal(
-    normalizeDisplayLogoSrc('https://faviconsnap.com/api/favicon?url=https://example.com/some/path'),
-    '/api/icon?url=example.com'
-  );
-  assert.equal(
-    normalizeDisplayLogoSrc('https://cdn.example.com/custom-icon.png'),
-    'https://cdn.example.com/custom-icon.png'
-  );
-  assert.equal(normalizeDisplayLogoSrc('/api/icon?url=example.com'), '/api/icon?url=example.com');
-  assert.equal(normalizeDisplayLogoSrc('javascript:alert(1)'), '');
+  assert.equal(buildIconProxyUrl('https://grok.com/x'), '/api/icon?url=grok.com');
+  assert.equal(buildIconProxyUrl('http://www.deepseek.com'), '/api/icon?url=www.deepseek.com');
+  assert.equal(buildIconProxyUrl('javascript:alert(1)'), '');
 });
 
 test('bookmark URL normalization keeps only root URLs slashless', () => {

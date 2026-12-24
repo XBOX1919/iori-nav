@@ -2261,6 +2261,8 @@ html.dark .home-group-count { background: rgba(255, 255, 255, 0.08); color: #9aa
   border-color: #3c976d;
   color: #fff;
 }
+.hg-tab-parent { font-weight: 600; }
+.hg-tab-parent[data-hg-kind="parent"] { box-shadow: inset 0 0 0 1px rgba(48, 85, 128, 0.08); }
 .hg-tab-count { font-size: 11px; font-weight: 500; opacity: 0.68; }
 .hg-tab.is-active .hg-tab-count { opacity: 0.9; }
 html.dark .hg-tab {

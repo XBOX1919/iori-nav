@@ -163,16 +163,16 @@
     const nameHtml = shared.escapeHTML(card.name);
     const urlHtml = shared.escapeHTML(card.url);
     const hideCardDesc = settings.hideCardDesc || false;
-    const descTipHtml = hideCardDesc && card.desc
+    const descTipHtml = card.desc
       ? `<span class="site-desc-tip" role="tooltip">${shared.escapeHTML(card.desc)}</span>`
       : '';
-    const descHtml = hideCardDesc ? '' : `<span class="s4-desc" title="${shared.escapeHTML(card.desc)}">${shared.escapeHTML(card.desc)}</span>`;
+    const descHtml = hideCardDesc ? '' : `<span class="s4-desc">${shared.escapeHTML(card.desc)}</span>`;
     const logoHtml = card.logo
       ? `<img src="${shared.escapeHTML(card.logo)}" alt="${nameHtml}" width="40" height="40" class="s4-logo" loading="lazy" decoding="async">`
       : `<span class="s4-logo s4-logo-fallback">${initial}</span>`;
     return `
         <article class="site-card style-4 live-card${descTipHtml ? ' has-desc-tip' : ''}" data-id="${shared.escapeHTML(card.id)}">
-          <a class="s4-link" href="${urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} title="${nameHtml}">
+          <a class="s4-link" href="${urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''}>
             <span class="s4-icon">${logoHtml}</span>
             <span class="s4-body">
               <span class="s4-name">${nameHtml}</span>
@@ -193,8 +193,8 @@
       const hideCardCategory = isNavigationTileStyle || settings.hideCardCategory;
       const hideCardDesc = isNavigationTileStyle || settings.hideCardDesc;
       const hideCardLinks = isNavigationTileStyle || settings.hideCardLinks;
-      // 隐藏描述时用悬停气泡补回内容，和线上首页行为一致
-      const descTipHtml = hideCardDesc && card.desc
+      // 与线上一致：卡片悬停展示描述，不在标题/描述上使用原生 title。
+      const descTipHtml = card.desc
         ? `<span class="site-desc-tip" role="tooltip">${shared.escapeHTML(card.desc)}</span>`
         : '';
       const initial = shared.escapeHTML(card.name.slice(0, 1).toUpperCase() || '站');
@@ -227,7 +227,7 @@
                 <span class="preview-category site-category inline-flex items-center px-2 py-0.5 mt-1 rounded-full text-xs font-medium bg-secondary-100 text-primary-700">
                   ${shared.escapeHTML(card.category)}
                 </span>`;
-      const descHtml = hideCardDesc ? '' : `<p class="preview-desc mt-2 text-sm text-gray-600 leading-relaxed line-clamp-2" title="${shared.escapeHTML(card.desc)}">${shared.escapeHTML(card.desc)}</p>`;
+      const descHtml = hideCardDesc ? '' : `<p class="preview-desc mt-2 text-sm text-gray-600 leading-relaxed line-clamp-2">${shared.escapeHTML(card.desc)}</p>`;
       const linkHtml = hideCardLinks ? '' : `
           <div class="preview-links mt-3 flex items-center justify-between">
             <span class="text-xs text-primary-600 truncate flex-1 min-w-0 mr-2" title="${displayUrlHtml}">${displayUrlHtml}</span>
@@ -247,7 +247,7 @@
                   ${logoHtml}
                 </div>
                 <div class="flex-1 min-w-0">
-                  <h3 class="site-title text-base font-medium text-gray-900 truncate transition-all duration-300 origin-left" title="${nameHtml}">${nameHtml}</h3>
+                  <h3 class="site-title text-base font-medium text-gray-900 truncate transition-all duration-300 origin-left">${nameHtml}</h3>
                 ${categoryHtml}
                 </div>
               </div>

@@ -3,11 +3,11 @@
 // 自建网站图标（favicon）代理 + 边缘缓存。
 //
 // 背景：旧版本默认把卡片 logo 指向第三方接口（faviconsnap.com）。国内访问该域名
-// 经常慢或直接失败，表现就是「卡片一格格空白 / 一直在转圈」，而且每张卡片都是一次
-// 站外请求。现在默认使用 /api/icon?url=，旧自动图标也会在展示时迁移到这里：
-//   1. 由自己的 Worker 去抓 favicon.ico / favicon.svg / apple-touch-icon，抓不到再退到公共图标源；
-//   2. 结果写进 Cloudflare 边缘缓存（Cache API，不占 KV 写入次数），30 天有效；
-//   3. 全部失败时当场生成「首字母」SVG 占位图，不会出现破图（6 小时后再试真图标）。
+// 经常慢或直接失败。新生成的图标地址默认走 /api/icon?url=；已保存的原始图标仍优先
+// 由访客浏览器加载，失败后前端再回退到本代理，避免 Worker 被目标站拦截时把浏览器
+// 本来能打开的图标误换成字母。代理会抓取常见 favicon 路径和公共图标源，结果写入
+// Cloudflare 边缘缓存（Cache API，不占 KV 写入次数），30 天有效；全部失败时生成
+// 「首字母」SVG 占位图（6 小时后再试真图标）。
 //
 // 用法（Pages 项目 → 设置 → 变量和机密）：
 //   ICON_API = /api/icon?url=
@@ -17,7 +17,7 @@
 // （redirect: 'manual'），避免这个公开接口被拿去探测内网。
 
 // 缓存键前缀带版本号：图标抓取逻辑变化时改一下，旧缓存自然失效
-const CACHE_PREFIX = 'https://iori-icon-cache-v3.internal/';
+const CACHE_PREFIX = 'https://iori-icon-cache-v4.internal/';
 const CACHE_TTL_SECONDS = 2592000; // 30 天
 const UPSTREAM_TIMEOUT_MS = 3000;
 // 一次图标请求最多在抓取上花这么久：候选源串行重试，若每个都等满 3 秒，
@@ -142,7 +142,7 @@ async function fetchWithTimeout(url, timeoutMs) {
   try {
     return await fetch(url, {
       signal: controller.signal,
-      // 不自动跟随：favicon 正常不会跨域跳转，手动处理更安全
+      // 手动处理重定向：每一跳都重新做公网地址校验，避免跳到内网地址。
       redirect: 'manual',
       headers: {
         // 有些站点对没有 UA 的请求直接 403
@@ -153,6 +153,18 @@ async function fetchWithTimeout(url, timeoutMs) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+async function fetchPublicResource(url, timeoutMs, hops = 0) {
+  const response = await fetchWithTimeout(url, timeoutMs);
+  if (!REDIRECT_STATUSES.has(response.status) || hops >= 3) return response;
+  const location = response.headers.get('location');
+  if (!location) return response;
+  const nextUrl = new URL(location, url).toString();
+  if (!isSafeIconTarget(nextUrl)) return response;
+  return fetchPublicResource(nextUrl, timeoutMs, hops + 1);
 }
 
 /**
@@ -166,9 +178,8 @@ async function pickFirstIcon(candidates, deadline = Date.now() + TOTAL_FETCH_BUD
     const budget = Math.min(UPSTREAM_TIMEOUT_MS, deadline - Date.now());
     if (budget <= 0) break;
     try {
-      const response = await fetchWithTimeout(url, budget);
+      const response = await fetchPublicResource(url, budget);
       if (!response.ok) {
-        // 有些站点 favicon 返回 3xx 到 CDN，这里只接受同协议的直接跳转一次
         continue;
       }
       const contentType = (response.headers.get('content-type') || '').toLowerCase();
@@ -198,7 +209,7 @@ async function findIconUrlFromHtml(host, deadline = Date.now() + TOTAL_FETCH_BUD
   try {
     const budget = Math.min(UPSTREAM_TIMEOUT_MS, deadline - Date.now());
     if (budget <= 0) return null;
-    const response = await fetchWithTimeout(`https://${host}/`, budget);
+    const response = await fetchPublicResource(`https://${host}/`, budget);
     if (!response.ok) return null;
 
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
@@ -271,6 +282,8 @@ export async function onRequestGet(context) {
     `https://${host}/favicon.svg`,
     `https://${host}/apple-touch-icon.png`,
     `https://icons.duckduckgo.com/ip3/${host}.ico`,
+    `https://favicon.im/${host}?larger=true`,
+    `https://icon.horse/icon/${host}`,
     // 兜底：Google 的 favicon 服务，能覆盖不少「自己站点没放 favicon」的情况
     `https://www.google.com/s2/favicons?domain=${host}&sz=64`,
   ]);

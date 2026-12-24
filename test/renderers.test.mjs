@@ -51,12 +51,13 @@ test('renderSiteCards reflects layout options used by SSR cards', () => {
   assert.doesNotMatch(html, /copy-btn/);
 });
 
-test('SSR logos expose the client fallback hook in default and compact styles', () => {
+test('SSR logos keep the stored source and expose proxy/initial fallback hooks', () => {
   const site = {
     id: 42,
     name: 'grok',
     url: 'https://grok.com',
     logo: 'https://faviconsnap.com/api/favicon?url=grok.com',
+    catelog_id: 18,
     catelog_name: 'AI',
   };
 
@@ -65,8 +66,21 @@ test('SSR logos expose the client fallback hook in default and compact styles', 
       { key: 'layout_card_style', value: cardStyle },
     ]));
     assert.match(html, /<img[^>]+data-logo-img/, `${cardStyle} 首屏图标必须接入失败回退`);
-    assert.match(html, /src="\/api\/icon\?url=grok\.com"/, '旧自动图标应切到本站代理');
+    assert.match(html, /src="https:\/\/faviconsnap\.com\/api\/favicon\?url=grok\.com"/, '浏览器可访问的已存图标不应被服务端代理强制替换');
+    assert.match(html, /data-icon-fallback="\/api\/icon\?url=grok\.com"/, '原地址失败后应回退到本站代理');
+    assert.match(html, /data-primary-cat="18"/);
   }
+});
+
+test('visible descriptions render a hover tooltip hook without native title text', () => {
+  const html = renderSiteCards([
+    { id: 43, name: 'DeepSeek', url: 'https://deepseek.com', desc: '领先的人工智能平台', catelog_name: 'AI' },
+  ], parseSettings([{ key: 'layout_card_style', value: 'style4' }]));
+
+  assert.match(html, /class="site-desc-tip"[^>]*>领先的人工智能平台</);
+  assert.doesNotMatch(html, /<a[^>]+title="DeepSeek"/);
+  assert.doesNotMatch(html, /<span class="s4-desc"[^>]*title=/);
+  assert.doesNotMatch(html, /<span class="s4-name"[^>]*title=/);
 });
 
 test('style three renders compact navigation tiles and hides secondary content', () => {
@@ -176,7 +190,8 @@ test('card hydration state shares sanitization and render config', () => {
   assert.equal(cards[0].catalogHtml, '&lt;Work&gt;');
   assert.equal(cards[0].descHtml, '&quot;quoted&quot; &amp; &lt;b&gt;bold&lt;/b&gt;');
   assert.equal(cards[0].urlHtml, 'https://example.com/');
-  assert.equal(cards[0].logoUrlHtml, '');
+  assert.equal(cards[0].logoUrlHtml, '/api/icon?url=example.com');
+  assert.equal(cards[0].iconFallbackUrlHtml, '');
   assert.equal(cards[0].hasValidUrl, true);
   assert.equal(cards[0].hasDesc, true);
   assert.equal(Object.prototype.hasOwnProperty.call(cards[0], 'searchText'), false);

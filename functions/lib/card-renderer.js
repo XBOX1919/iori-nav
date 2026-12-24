@@ -2,6 +2,7 @@
 // 渲染站点卡片网格 HTML
 
 import { buildCardTemplateConfig, buildCardViewModel } from './card-model';
+import { escapeHTML } from './utils';
 
 /**
  * 渲染站点卡片网格 HTML
@@ -21,11 +22,11 @@ export function renderSiteCards(sites, settings) {
       return renderCompactCard(card, config, imgLoadingAttrs);
     }
 
-    const descHtml = config.hideDesc ? '' : `<p class="${config.descClass}" title="${card.descHtml}">${card.descHtml}</p>`;
+    const descHtml = config.hideDesc ? '' : `<p class="${config.descClass}">${card.descHtml}</p>`;
 
-    // 描述被隐藏时（含风格三固定隐藏）改为悬停气泡，鼠标停在卡片上即可看到内容，
-    // 既不占卡片高度，也不会像原生 title 那样等 1 秒才出现。
-    const showDescTip = config.hideDesc && card.hasDesc;
+    // 描述被隐藏时用悬停气泡补回内容；描述可见但被截断时，前端会保留这个气泡。
+    // 不再给标题/链接加原生 title，避免鼠标经过图标或标题时只重复提示标题。
+    const showDescTip = card.hasDesc;
     const descTipHtml = showDescTip
       ? `<span class="site-desc-tip" role="tooltip">${card.descHtml}</span>`
       : '';
@@ -46,18 +47,18 @@ export function renderSiteCards(sites, settings) {
       </span>`;
 
     return `
-      <div class="${config.baseCardClass} ${config.frostedClass} ${config.cardStyleClass} card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}" data-cats="${(card.categoryIds || []).join(',')}">
+      <div class="${config.baseCardClass} ${config.frostedClass} ${config.cardStyleClass} card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}" data-cats="${(card.categoryIds || []).join(',')}" data-primary-cat="${escapeHTML(String(card.primaryCategoryId || ''))}">
         <div class="site-card-content">
           <a href="${card.urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} class="block">
             <div class="flex items-start">
               <div class="${config.siteIconClass}">
                 ${card.logoUrlHtml
-        ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="${config.logoClass}" data-logo-img ${imgLoadingAttrs}>`
+        ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="${config.logoClass}" data-logo-img${card.iconFallbackUrlHtml ? ` data-icon-fallback="${card.iconFallbackUrlHtml}"` : ''} ${imgLoadingAttrs}>`
         : `<div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner">${card.cardInitialHtml}</div>`
       }
               </div>
               <div class="flex-1 min-w-0">
-                <h3 class="${config.titleClass}" title="${card.nameHtml}">${card.nameHtml}</h3>
+                <h3 class="${config.titleClass}">${card.nameHtml}</h3>
                 ${categoryHtml}
                 ${config.hideCategory ? '' : card.extraCategoriesHtml}
               </div>
@@ -76,20 +77,20 @@ export function renderSiteCards(sites, settings) {
  * 结构比其它风格简单：没有分类块、没有网址/复制行，整张卡就是一个链接。
  */
 function renderCompactCard(card, config, imgLoadingAttrs) {
-  const showDescTip = config.hideDesc && card.hasDesc;
+  const showDescTip = card.hasDesc;
   const descTipHtml = showDescTip
     ? `<span class="site-desc-tip" role="tooltip">${card.descHtml}</span>`
     : '';
   const descHtml = config.hideDesc
     ? ''
-    : `<span class="s4-desc" title="${card.descHtml}">${card.descHtml}</span>`;
+    : `<span class="s4-desc">${card.descHtml}</span>`;
   const logoHtml = card.logoUrlHtml
-    ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="s4-logo" data-logo-img ${imgLoadingAttrs}>`
+    ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="s4-logo" data-logo-img${card.iconFallbackUrlHtml ? ` data-icon-fallback="${card.iconFallbackUrlHtml}"` : ''} ${imgLoadingAttrs}>`
     : `<span class="s4-logo s4-logo-fallback">${card.cardInitialHtml}</span>`;
 
   return `
-      <div class="site-card style-4 card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}" data-cats="${(card.categoryIds || []).join(',')}">
-        <a class="s4-link" href="${card.urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} title="${card.nameHtml}">
+      <div class="site-card style-4 card-anim-enter${showDescTip ? ' has-desc-tip' : ''}" data-id="${card.id}" data-cats="${(card.categoryIds || []).join(',')}" data-primary-cat="${escapeHTML(String(card.primaryCategoryId || ''))}">
+        <a class="s4-link" href="${card.urlHtml || '#'}" ${card.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''}>
           <span class="s4-icon">${logoHtml}</span>
           <span class="s4-body">
             <span class="s4-name">${card.nameHtml}</span>

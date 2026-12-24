@@ -462,6 +462,7 @@ export async function onRequest(context) {
   const groupsJson = JSON.stringify(siteGroups.map(group => ({
     id: group.id,
     name: group.name,
+    directCount: group.directCount || 0,
     children: group.children || [],
   }))).replace(/</g, '\\u003c');
   const categoryParentsJson = JSON.stringify(

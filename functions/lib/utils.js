@@ -272,29 +272,20 @@ export function sanitizeLogoSrc(value) {
 }
 
 /**
- * 展示时把旧版本自动生成的 faviconsnap 地址切到本站代理。
- *
- * 旧书签的 logo 已持久化为完整第三方 URL，仅修改 ICON_API 不会追溯更新它们。
- * 这里只识别旧系统自动生成的固定接口，不改数据库，也不碰用户自定义图标地址；
- * 因而升级后老数据同样能使用边缘缓存、4.5 秒抓取预算和首字母 SVG 兜底。
+ * 由站点地址生成本站图标代理地址。
+ * 仅在用户没有可用的已存 Logo、或已存 Logo 加载失败时作为下一级尝试，
+ * 不直接覆盖数据库里的原始图标地址——很多第三方图标源在访客浏览器里可访问，
+ * 但 Cloudflare Worker 抓取可能被目标站拦截，服务端代理失败不等于原地址无效。
  */
-export function normalizeDisplayLogoSrc(value) {
-    const safeValue = sanitizeLogoSrc(value);
-    if (!safeValue) return '';
-
+export function buildIconProxyUrl(siteUrl) {
+    const safeUrl = sanitizeUrl(siteUrl);
+    if (!safeUrl) return '';
     try {
-        const parsed = new URL(safeValue);
-        if (parsed.hostname !== 'faviconsnap.com' || parsed.pathname !== '/api/favicon') {
-            return safeValue;
-        }
-        const rawTarget = parsed.searchParams.get('url');
-        if (!rawTarget) return safeValue;
-        const target = new URL(/^https?:\/\//i.test(rawTarget) ? rawTarget : `https://${rawTarget}`);
-        if (!target.hostname) return safeValue;
-        return `${DEFAULT_ICON_API}${encodeURIComponent(target.host)}`;
+        const parsed = new URL(safeUrl);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+        return `${DEFAULT_ICON_API}${encodeURIComponent(parsed.host)}`;
     } catch {
-        // 不是绝对 URL（例如已经是 /api/icon?url=...）时保持原值
-        return safeValue;
+        return '';
     }
 }
 

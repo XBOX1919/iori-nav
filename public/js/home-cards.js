@@ -91,6 +91,7 @@
 
       const parents = getParentMap();
       const buckets = new Map(defs.map(def => [String(def.id), []]));
+      const directCounts = new Map();
       const childCounts = new Map();
       const extras = new Map();
       sites.forEach(site => {
@@ -101,7 +102,9 @@
         const key = primaryId ? resolveRootId(primaryId, parents) : 'uncategorized';
         if (buckets.has(key)) {
           buckets.get(key).push(site);
-          if (key !== primaryId) {
+          if (key === primaryId) {
+            directCounts.set(key, (directCounts.get(key) || 0) + 1);
+          } else {
             if (!childCounts.has(key)) childCounts.set(key, new Map());
             const map = childCounts.get(key);
             map.set(primaryId, (map.get(primaryId) || 0) + 1);
@@ -119,14 +122,20 @@
           const children = (def.children || [])
             .filter(child => (counts.get(String(child.id)) || 0) > 0)
             .map(child => ({ id: String(child.id), name: child.name, count: counts.get(String(child.id)) || 0 }));
-          return { id: String(def.id), name: def.name, sites: groupSitesList, children };
+          return {
+            id: String(def.id),
+            name: def.name,
+            sites: groupSitesList,
+            directCount: directCounts.get(String(def.id)) || 0,
+            children,
+          };
         })
         .filter(group => group.sites.length > 0);
 
       extras.forEach((list, key) => {
         // 分类表里找不到的 id（脏数据）也补成块，名字优先用分类名数组
         const name = (Array.isArray(list[0]?.categoryNames) && list[0].categoryNames[0]) || '未分类';
-        groups.push({ id: key, name: String(name), sites: list, children: [] });
+        groups.push({ id: key, name: String(name), sites: list, directCount: list.length, children: [] });
       });
       return groups;
     }
@@ -366,34 +375,75 @@
         fallback.setAttribute('aria-label', `${logoImg.alt || '书签'}图标`);
         logoImg.replaceWith(fallback);
       };
-      logoImg.addEventListener('error', swapToInitial, { once: true });
+      let proxyTried = false;
+      const handleLogoError = () => {
+        const proxyUrl = logoImg.dataset.iconFallback;
+        if (!proxyTried && proxyUrl && proxyUrl !== logoImg.getAttribute('src')) {
+          proxyTried = true;
+          logoImg.src = proxyUrl;
+          return;
+        }
+        logoImg.removeEventListener('error', handleLogoError);
+        swapToInitial();
+      };
+      logoImg.addEventListener('error', handleLogoError);
       // 缓存中的失败响应可能先于 DOMContentLoaded 返回，这里补一次同步检查
-      if (logoImg.complete && logoImg.naturalWidth === 0) swapToInitial();
+      if (logoImg.complete && logoImg.naturalWidth === 0) handleLogoError();
+    }
+
+    // 描述气泡只在两种情况下启用：设置里隐藏了描述，或可见描述确实被截断。
+    // 描述完整显示时不再弹一层重复内容；窗口/卡片宽度变化后重新判断。
+    function syncDescriptionTip(card) {
+      if (!card.querySelector('.site-desc-tip')) return;
+      if (cardConfig.hideDesc) {
+        card.classList.add('has-desc-tip');
+        return;
+      }
+      const desc = card.querySelector('.s4-desc, .site-desc');
+      if (!desc) return;
+      // 卡片可能正被分类标签隐藏（display:none），此时尺寸为 0，不能误判成“未截断”。
+      if (desc.clientWidth === 0) {
+        card.classList.add('has-desc-tip');
+        return;
+      }
+      const clipped = desc.scrollHeight > desc.clientHeight + 1 ||
+        desc.scrollWidth > desc.clientWidth + 1;
+      card.classList.toggle('has-desc-tip', clipped);
+    }
+
+    function scheduleDescriptionTipSync(card) {
+      requestAnimationFrame(() => syncDescriptionTip(card));
+      window.setTimeout(() => syncDescriptionTip(card), 300);
+      const desc = card.querySelector('.s4-desc, .site-desc');
+      if (desc && 'ResizeObserver' in window) {
+        const observer = new ResizeObserver(() => syncDescriptionTip(card));
+        observer.observe(desc);
+      }
     }
 
     function buildLogoHtml(site, imgLoadingAttrs) {
       return site.logoUrlHtml
-        ? `<img src="${site.logoUrlHtml}" alt="${site.nameHtml}" width="40" height="40" class="${cardConfig.logoClass}" data-logo-img ${imgLoadingAttrs}>`
+        ? `<img src="${site.logoUrlHtml}" alt="${site.nameHtml}" width="40" height="40" class="${cardConfig.logoClass}" data-logo-img${site.iconFallbackUrlHtml ? ` data-icon-fallback="${site.iconFallbackUrlHtml}"` : ''} ${imgLoadingAttrs}>`
         : `<div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner">${site.cardInitialHtml}</div>`;
     }
 
     // 风格四：紧凑横排卡（左图标 + 标题 + 单行描述），和 SSR 输出同构
     function buildCompactCardInner(site, imgLoadingAttrs) {
-      const showDescTip = cardConfig.hideDesc && site.hasDesc;
+      const showDescTip = site.hasDesc;
       const descTipHtml = showDescTip
         ? `<span class="site-desc-tip" role="tooltip">${site.descHtml}</span>`
         : '';
       const descHtml = cardConfig.hideDesc
         ? ''
-        : `<span class="s4-desc" title="${site.descHtml}">${site.descHtml}</span>`;
+        : `<span class="s4-desc">${site.descHtml}</span>`;
       const logoHtml = site.logoUrlHtml
-        ? `<img src="${site.logoUrlHtml}" alt="${site.nameHtml}" width="40" height="40" class="s4-logo" data-logo-img ${imgLoadingAttrs}>`
+        ? `<img src="${site.logoUrlHtml}" alt="${site.nameHtml}" width="40" height="40" class="s4-logo" data-logo-img${site.iconFallbackUrlHtml ? ` data-icon-fallback="${site.iconFallbackUrlHtml}"` : ''} ${imgLoadingAttrs}>`
         : `<span class="s4-logo s4-logo-fallback">${site.cardInitialHtml}</span>`;
 
       return {
         className: `site-card style-4 card-anim-enter${showDescTip ? ' has-desc-tip' : ''}`,
         html: `
-        <a class="s4-link" href="${site.urlHtml || '#'}" ${site.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''} title="${site.nameHtml}">
+        <a class="s4-link" href="${site.urlHtml || '#'}" ${site.hasValidUrl ? 'target="_blank" rel="noopener noreferrer"' : ''}>
           <span class="s4-icon">${logoHtml}</span>
           <span class="s4-body">
             <span class="s4-name">${site.nameHtml}</span>
@@ -406,9 +456,9 @@
 
     function buildDefaultCardInner(site, imgLoadingAttrs) {
       const logoHtml = buildLogoHtml(site, imgLoadingAttrs);
-      const descHtml = cardConfig.hideDesc ? '' : `<p class="${cardConfig.descClass}" title="${site.descHtml}">${site.descHtml}</p>`;
-      // 隐藏描述时用悬停气泡补回内容（与 SSR 输出保持一致）
-      const descTipHtml = cardConfig.hideDesc && site.hasDesc
+      const descHtml = cardConfig.hideDesc ? '' : `<p class="${cardConfig.descClass}">${site.descHtml}</p>`;
+      // 隐藏描述时用悬停气泡补回内容；可见但截断时由 syncDescriptionTip 决定是否启用。
+      const descTipHtml = site.hasDesc
         ? `<span class="site-desc-tip" role="tooltip">${site.descHtml}</span>`
         : '';
       const linksHtml = cardConfig.hideLinks ? '' : `
@@ -435,7 +485,7 @@
                 ${logoHtml}
               </div>
               <div class="flex-1 min-w-0">
-                <h3 class="${cardConfig.titleClass}" title="${site.nameHtml}">${site.nameHtml}</h3>
+                <h3 class="${cardConfig.titleClass}">${site.nameHtml}</h3>
                 ${categoryHtml}
                 ${cardConfig.hideCategory ? '' : (site.extraCategoriesHtml || '')}
               </div>
@@ -460,38 +510,59 @@
       card.setAttribute('data-id', site.id);
       // 子分类标签筛选靠这个属性（多分类都写进来，和 SSR 的 data-cats 一致）
       card.setAttribute('data-cats', (site.categoryIds || []).join(','));
+      card.setAttribute('data-primary-cat', String(site.primaryCategoryId || (site.categoryIds || [])[0] || ''));
       card.innerHTML = built.html;
       prepareCardAnimation(card, index, animationType);
       bindCardAnimationCleanup(card);
       bindLogoFallback(card, site);
+      scheduleDescriptionTipSync(card);
       return card;
     }
 
-    // 块头的子分类标签（「全部」+ 各子分类），点只筛本块卡片，不跳页。
-    function buildGroupTabs(group) {
+    function getGroupTabs(group) {
+      const tabs = [];
+      if ((group.directCount || 0) > 0) {
+        tabs.push({ key: 'self', kind: 'parent', label: group.name || '当前分类', count: group.directCount });
+      }
+      (group.children || []).forEach(child => {
+        tabs.push({ key: String(child.id), kind: 'child', label: child.name || '子分类', count: child.count || 0 });
+      });
+      return tabs;
+    }
+
+    function getDefaultGroupTabKey(group) {
+      const tabs = getGroupTabs(group);
+      return tabs[0]?.key || '';
+    }
+
+    // 块头的父子分类切换行：第一项是父分类直接内容，后面是子分类；不再提供聚合“全部”。
+    function buildGroupTabs(group, activeKey) {
       if (!Array.isArray(group.children) || group.children.length === 0) return null;
+      const tabsData = getGroupTabs(group);
+      if (tabsData.length === 0) return null;
+      const currentKey = activeKey || getDefaultGroupTabKey(group);
+
       const tabs = document.createElement('div');
       tabs.className = 'home-group-tabs';
       tabs.setAttribute('role', 'group');
-      tabs.setAttribute('aria-label', `${group.name || ''}子分类`);
+      tabs.setAttribute('aria-label', `${group.name || ''}父子分类`);
 
-      const makeTab = (key, label, count, active) => {
+      tabsData.forEach(tab => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `hg-tab${active ? ' is-active' : ''}`;
-        btn.setAttribute('data-hg-tab', key);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.textContent = label;
+        const isActive = tab.key === currentKey;
+        btn.className = `hg-tab${tab.kind === 'parent' ? ' hg-tab-parent' : ''}${isActive ? ' is-active' : ''}`;
+        btn.setAttribute('data-hg-tab', tab.key);
+        btn.setAttribute('data-hg-kind', tab.kind);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        const label = document.createElement('span');
+        label.className = 'hg-tab-label';
+        label.textContent = tab.label;
         const badge = document.createElement('span');
         badge.className = 'hg-tab-count';
-        badge.textContent = String(count);
-        btn.appendChild(badge);
-        return btn;
-      };
-
-      tabs.appendChild(makeTab('all', '全部', group.sites.length, true));
-      group.children.forEach(child => {
-        tabs.appendChild(makeTab(String(child.id), child.name || '子分类', child.count || 0, false));
+        badge.textContent = String(tab.count);
+        btn.append(label, badge);
+        tabs.appendChild(btn);
       });
       return tabs;
     }
@@ -511,11 +582,14 @@
       title.appendChild(mark);
       // 分类名走 textContent，避免书签名/分类名里的 < > 被当成 HTML
       title.appendChild(document.createTextNode(group.name || '未分类'));
+      const initialTabKey = getDefaultGroupTabKey(group);
+      const initialTab = getGroupTabs(group).find(tab => tab.key === initialTabKey);
+      section.setAttribute('data-initial-tab', initialTabKey);
       const count = document.createElement('span');
       count.className = 'home-group-count';
-      count.textContent = String(group.sites.length);
+      count.textContent = String(initialTab ? initialTab.count : group.sites.length);
       header.appendChild(title);
-      const tabs = buildGroupTabs(group);
+      const tabs = buildGroupTabs(group, initialTabKey);
       if (tabs) header.appendChild(tabs);
       header.appendChild(count);
 
@@ -532,15 +606,17 @@
       return section;
     }
 
-    // 标签筛选：用 data-tab-hidden 而不是 hidden 类，避免和站内搜索的过滤互相覆盖
+    // 标签筛选：用 data-tab-hidden 而不是 hidden 类，避免和站内搜索的过滤互相覆盖。
+    // self 表示主分类直接内容；子分类按多分类关联匹配。
     function applyGroupTabFilter(section, tabKey) {
       const grid = section?.querySelector('[data-group-grid]');
       if (!grid) return;
-      const key = String(tabKey || 'all');
-      const isAll = key === 'all';
+      const key = String(tabKey || 'self');
+      const rootId = String(section.getAttribute('data-group-id') || '');
       grid.querySelectorAll('.site-card').forEach(card => {
         const ids = String(card.getAttribute('data-cats') || '').split(',').filter(Boolean);
-        const visible = isAll || ids.includes(key);
+        const primaryId = String(card.getAttribute('data-primary-cat') || ids[0] || '');
+        const visible = key === 'self' ? primaryId === rootId : ids.includes(key);
         if (visible) {
           card.removeAttribute('data-tab-hidden');
         } else {
@@ -554,10 +630,18 @@
       });
       const countEl = section.querySelector('.home-group-count');
       if (countEl) {
-        countEl.textContent = isAll
-          ? String(grid.querySelectorAll('.site-card').length)
-          : String(grid.querySelectorAll(`.site-card:not([data-tab-hidden])`).length);
+        countEl.textContent = String(grid.querySelectorAll('.site-card:not([data-tab-hidden])').length);
       }
+      requestAnimationFrame(() => {
+        grid.querySelectorAll('.site-card:not([data-tab-hidden])').forEach(syncDescriptionTip);
+      });
+    }
+
+    function initializeGroupTabFilters() {
+      if (!sectionsRoot) return;
+      sectionsRoot.querySelectorAll('.home-group[data-initial-tab]').forEach(section => {
+        applyGroupTabFilter(section, section.getAttribute('data-initial-tab'));
+      });
     }
 
     // 事件委托：SSR 输出的标签和前端重渲染出来的标签都走这一条路径
@@ -595,22 +679,24 @@
       });
 
       applyCardGridColumns();
+      initializeGroupTabFilters();
     }
 
     function init() {
       applyCardGridColumns();
       bindGroupTabs();
-      animateCardBatch(initialCards);
+      initializeGroupTabFilters();
 
-      // SSR 首屏不会经过 createCardElement，必须在这里单独绑定图标失败回退。
-      // 否则第三方图标超时/返回破图时，首屏只会显示浏览器破图标和 alt 文本。
       const initialSitesById = new Map(
         (window.IORI_SITES || []).map(site => [String(site.id), site])
       );
       initialCards.forEach((card) => {
         bindCardAnimationCleanup(card);
         bindLogoFallback(card, initialSitesById.get(String(card.dataset.id)));
+        scheduleDescriptionTipSync(card);
       });
+
+      animateCardBatch(initialCards);
 
       mobileCardQuery?.addEventListener('change', () => {
         syncCardConfigForViewport();
