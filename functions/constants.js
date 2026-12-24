@@ -25,9 +25,9 @@ export const SCHEMA_VERSION = 'v15';
 export const PREVIOUS_SCHEMA_VERSION = 'v14';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
-// v65：首页渲染拆到 home-layout/home-categories/home-rail 模块，水合 JSON 去掉未使用字段，
-//      并删掉首页那次按 id 取标签的查询；SSR 输出结构随之变化，必须换缓存 key。
-export const HOME_CACHE_VERSION = 'v65';
+// v66：四列手机卡片收紧分组块留白与图标尺寸（CSS 变了，缓存里的 HTML 还带着旧 ?v= 哈希），
+//      首页缓存必须整体作废，否则老访客要等缓存过期才看到修好的排版。
+export const HOME_CACHE_VERSION = 'v66';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //

@@ -13,16 +13,26 @@
 
 ### 变更
 - 首页渲染逻辑拆分：外观（主题/网格列数/风格类名）→ `functions/lib/home-layout.js`，分类树与侧栏计数 → `home-categories.js`，左侧栏与「全部」入口 → `home-rail.js`；`functions/index.js` 只留编排
-- `HOME_CACHE_VERSION` 升至 `v65`（SSR 输出结构变化）
+- `HOME_CACHE_VERSION` 升至 `v66`（SSR 输出结构变化；本次还改了 CSS，缓存 HTML 里带旧资源版本号，必须整版作废）
 - 站点分享卡片改用 1200×630 静态封面 `public/img/og-cover.jpg`，并补 `og:image:type/width/height` 与 `twitter:card=summary_large_image`（原来指向 `favicon.svg`，多数平台不认 SVG）
 - 页脚 GitHub 链接从个人短链改为仓库地址，并补 `rel="noopener noreferrer"`
 - `wrangler.example.toml` 的 `ICON_API` 改为注释占位：代码默认走自建代理 `/api/icon?url=`，模板里再指第三方会让本地开发和线上图标来源不一致
 
 ### 工程
 - 新增 ESLint 扁平配置（`eslint.config.mjs`）与 `npm run lint`，并接入 `npm run check` 与 CI：拦住未定义变量、重复键、不可达代码这类真问题，格式类规则不启用
-- CI 新增独立 `e2e` job（Playwright + Chromium），端到端用例不再只靠本地手跑
 - `test/update-staged-versions.test.mjs` 改为跨平台解析 `git` / POSIX shell：Windows 上自动找 Git for Windows 的 `git.exe` / `bash.exe`，找不到时整组 `t.skip` 并打印原因（原来 13 个用例在 Windows 上必红，`npm run check` 形同失效）
 - 依赖漏洞修复：`npm audit` 由 6 条（4 high）降到 0，全部为 dev 传递依赖
+
+### 修复
+- 首页四列手机布局：卡片标题被图标挤成省略号。四列时分组块左右留白收窄到 8px、图标从 24px 缩到 20px，320px 屏上标题可用宽度从约 20px 回到 27px 以上；后台预览同步同一套规则，预览与线上不再一个挤没一个正常
+- 首页分组后的死选择器：`style.css` 仍用 `#sitesGrid.grid-cols-*` 匹配列数，但列数和风格类名挂在分组内的 `.sites-grid` 上，四列紧凑规则与 389px 以下的二/三列规则实际一条都没命中
+- 无分类书签被块头标签筛选隐藏：书签没有分类（导入数据或分类记录被删）时主分类为空，被判定「不属于本块」并加上 `data-tab-hidden`，整块书签在首页凭空消失
+- `e2e/card-layout-regressions.spec.mjs` 的首页夹具仍按分组前的结构拼 DOM：`init()` 重渲染成 `.home-group` 后，列数断言量的是外层堆叠容器（假通过），卡片宽度量到的是塌陷的嵌套网格。改为走 SSR 同一条 `renderHomeSections` 链路、断言真实的 `[data-group-grid]`，并补一条「无分类书签仍可见」的回归用例
+- 前台重渲染把桌面列数写死成 4 列：`public/js/home-cards.js` 的 `buildGridClass()` 固定输出 `lg:grid-cols-3 xl:grid-cols-4`，后台把列数改成 5/6 时首屏正确、一触发重渲染（改窗口大小、切分类）就退回 4 列。改为按配置生成，并沿用 SSR「md 最多 3 列、lg 最多 5 列、xl 铺满」的降级规则；同时修掉手机配置被当成桌面风格类的问题（两套风格各取自己那份配置）
+- 风格三图标尺寸断言过时：图标实际是 `clamp(46px, 34cqw, 74px)` + `max-width: 100%`，320px 四列时卡片内容宽只有约 53px，`56px/60px` 的硬断言必然失败；`e2e/style3-layout.spec.mjs` 改为校验 46–74px 区间与正方形
+- 预览内层网格间距与线上不一致：卡片实际排在 `.preview-group-grid` 里，base 规则是 `0.6rem`，线上是手机 12px / 四列 8px / 桌面 16px（风格三另有一套 clamp），预览一直比线上更挤。现按设备与列数逐档对齐
+- `e2e/card-style-presets.spec.mjs` 仍在找 `input[name="gridCols"]:checked`，后台早已改成数字输入（`#gridColsInput` / `#mobileGridColsInput`）：改为直接断言输入框的值
+- `test/renderers.test.mjs` 里两条 CSS 断言原本在给死选择器背书（断言 `#sitesGrid.grid-cols-*` 存在），改为断言真实生效的 `.sites-grid` 选择器，并新增「四列时标题仍有可用宽度」的回归测试，覆盖首页 CSS 与后台预览 CSS 两套规则
 
 ### 安全
 - 所有接口的 500 响应统一走 `serverErrorResponse()`（`functions/lib/utils.js`）：底层异常只写 Workers 日志，不再把 D1 / KV / 上游的 `e.message` 透给客户端

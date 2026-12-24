@@ -54,7 +54,8 @@ for (const device of ['desktop', 'mobile']) {
     const prefix = isMobile ? 'mobile_' : '';
     const otherPrefix = isMobile ? '' : 'mobile_';
     const buttonPrefix = isMobile ? 'mobileBtnStyle' : 'btnStyle';
-    const radioName = isMobile ? 'mobileGridCols' : 'gridCols';
+    // 列数是数字输入框（桌面 #gridColsInput、手机 #mobileGridColsInput），早已不是单选组
+    const colsInputId = isMobile ? 'mobileGridColsInput' : 'gridColsInput';
     const transparencyId = isMobile ? 'mobileBackgroundTransparency' : 'backgroundTransparency';
     const radiusId = isMobile ? 'mobileCardRadius' : 'cardRadius';
     const titleId = isMobile ? 'mobileCardTitle' : 'cardTitle';
@@ -79,7 +80,7 @@ for (const device of ['desktop', 'mobile']) {
       const cols = String(style + (isMobile ? 1 : 3));
       const transparency = style === 3 ? '100' : '65';
       const hidden = [style !== 1, style === 3 || (isMobile && style === 2), style === 3 || (isMobile && style === 2)];
-      await expect(page.locator(`input[name="${radioName}"]:checked`)).toHaveValue(cols);
+      await expect(page.locator(`#${colsInputId}`)).toHaveValue(cols);
       await expect(page.locator(`#${transparencyId}`)).toHaveValue(transparency);
       await expect(page.locator(`#${transparencyId}Value`)).toHaveText(transparency);
       await expect(page.locator(`#${radiusId}`)).toHaveValue('15');

@@ -144,22 +144,45 @@
       return String(cardConfig.gridCols || '4');
     }
 
+    function normalizeCols(value, min, max, fallback) {
+      const cols = Number(String(value ?? '').trim());
+      if (!Number.isInteger(cols) || cols < min || cols > max) return fallback;
+      return cols;
+    }
+
+    // 列数必须和 SSR 生成的网格类保持一致（functions/lib/home-layout.js 的 DESKTOP_GRID_CLASS_MAP）：
+    // md 最多 3 列、lg 最多 5 列、xl 才铺满用户配置。之前这里写死 lg:grid-cols-3 / xl:grid-cols-4，
+    // 用户在后台设成 5/6 列时，首屏是对的、前端一重渲染就退回 4 列。
     function buildGridClass() {
-      return `grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 ${getMobileCardStyleClass()} ${getDesktopCardStyleClass()} gap-3 sm:gap-4`;
+      const mobileCols = normalizeCols(cardConfigSets.mobile?.gridCols, 1, 6, 3);
+      const desktopCols = normalizeCols(cardConfigSets.desktop?.gridCols, 2, 12, 4);
+      // 桌面与手机的卡片风格是分开配置的，两个类名各取自己那份配置
+      const justify = cardConfigSets.desktop?.cardStyle === 'style4' ? 'justify-items-stretch' : 'justify-items-center';
+      return [
+        'grid',
+        `grid-cols-${mobileCols}`,
+        `md:grid-cols-${Math.min(desktopCols, 3)}`,
+        `lg:grid-cols-${Math.min(desktopCols, 5)}`,
+        `xl:grid-cols-${desktopCols}`,
+        getMobileCardStyleClass(cardConfigSets.mobile?.cardStyle),
+        getDesktopCardStyleClass(cardConfigSets.desktop?.cardStyle),
+        'gap-3 sm:gap-4',
+        justify,
+      ].join(' ');
     }
 
-    function getMobileCardStyleClass() {
-      if (cardConfig.cardStyle === 'style4') return 'mobile-card-style4';
-      return cardConfig.cardStyle === 'style3'
+    function getMobileCardStyleClass(style = cardConfig.cardStyle) {
+      if (style === 'style4') return 'mobile-card-style4';
+      return style === 'style3'
         ? 'mobile-card-style3'
-        : (cardConfig.cardStyle === 'style2' ? 'mobile-card-style2' : 'mobile-card-style1');
+        : (style === 'style2' ? 'mobile-card-style2' : 'mobile-card-style1');
     }
 
-    function getDesktopCardStyleClass() {
-      if (cardConfig.cardStyle === 'style4') return 'desktop-card-style4';
-      return cardConfig.cardStyle === 'style3'
+    function getDesktopCardStyleClass(style = cardConfig.cardStyle) {
+      if (style === 'style4') return 'desktop-card-style4';
+      return style === 'style3'
         ? 'desktop-card-style3'
-        : (cardConfig.cardStyle === 'style2' ? 'desktop-card-style2' : 'desktop-card-style1');
+        : (style === 'style2' ? 'desktop-card-style2' : 'desktop-card-style1');
     }
 
     function getGroupGrids() {
@@ -598,7 +621,12 @@
       grid.querySelectorAll('.site-card').forEach(card => {
         const ids = String(card.getAttribute('data-cats') || '').split(',').filter(Boolean);
         const primaryId = String(card.getAttribute('data-primary-cat') || ids[0] || '');
-        const visible = key === 'self' ? primaryId === rootId : ids.includes(key);
+        // 主分类缺失（分类被删 / 导入的脏数据）时不能判成「不属于本块」：
+        // 这类卡片本来就归在当前块里，隐藏等于整块书签凭空消失。
+        // 它们只留在默认标签下，切到子分类标签时仍按真实分类筛选。
+        const visible = key === 'self'
+          ? (!primaryId || primaryId === rootId)
+          : ids.includes(key);
         if (visible) {
           card.removeAttribute('data-tab-hidden');
         } else {

@@ -3,6 +3,22 @@ import { test, expect } from '@playwright/test';
 import { renderSiteCards } from '../functions/lib/card-renderer.js';
 import { buildCardHydrationState } from '../functions/lib/card-model.js';
 import { parseSettings } from '../functions/lib/settings-parser.js';
+import { buildCardGridLayout } from '../functions/lib/home-layout.js';
+import { groupSitesByCategory, renderHomeSections } from '../functions/lib/home-groups.js';
+
+// 首页重构成「每个分类一块 .home-group，块内 .sites-grid 才是卡片网格」之后，
+// 外层 #sitesGrid 只是纵向堆叠容器。这里的夹具必须走 SSR 同一条渲染链路，
+// 否则量到的是外层容器，列数断言会假通过、卡片宽度断言会量到塌陷的嵌套网格。
+const rootCategories = [{ id: 1, catelog: 'Tools', children: [] }];
+const sites = Array.from({ length: 8 }, (_, i) => ({
+  id: i + 1,
+  name: 'Google',
+  url: 'https://example.com',
+  desc: 'Search tools',
+  catelog_id: 1,
+  catelog_name: 'Tools',
+  categoryIds: [1],
+}));
 
 for (const mode of ['home', 'preview']) {
   for (const style of ['style1', 'style2']) {
@@ -13,12 +29,12 @@ for (const mode of ['home', 'preview']) {
         { key: 'mobile_layout_hide_desc', value: 'false' },
         { key: 'mobile_layout_hide_links', value: 'false' },
       ]);
-      const sites = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: 'Google', url: 'https://example.com', desc: 'Search tools', catelog_name: 'Tools' }));
       const files = mode === 'home' ? ['style.css', 'tailwind.min.css']
         : ['admin-preview-shell.css', 'admin-preview-cards.css', 'admin-card-preview.css', 'tailwind.min.css'];
       const css = files.map(file => readFileSync(new URL(`../public/css/${file}`, import.meta.url), 'utf8')).join('\n');
+      const groups = groupSitesByCategory(sites, rootCategories);
       const markup = mode === 'home'
-        ? `<main class="main-content"><section class="px-4 sm:px-6"><div class="p-4 sm:p-6"><div id="sitesGrid" class="grid grid-cols-4 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 mobile-card-${style}">${renderSiteCards(sites, settings)}</div></div></section></main>`
+        ? `<main class="main-content"><section class="max-w-7xl mx-auto px-4 sm:px-6 pb-12"><div class="rounded-2xl"><div id="sitesGrid" class="home-sections">${renderHomeSections(groups, buildCardGridLayout(settings).gridClass, list => renderSiteCards(list, settings), {})}</div></div></section></main>`
         : '<div id="homeLivePreview" class="home-live-preview" data-device="mobile" style="height:680px"><div class="home-live-preview-frame"><main class="live-preview-page"><div class="live-card-grid" data-preview-role="cardGrid"></div></main></div></div>';
       await page.setViewportSize({ width: 375, height: 720 });
       await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><style>
@@ -29,7 +45,13 @@ for (const mode of ['home', 'preview']) {
         await page.evaluate(state => {
           window.IORI_CARD_CONFIGS = state.configs;
           window.IORI_SITES = state.cards;
-        }, buildCardHydrationState(sites, settings));
+          window.IORI_GROUPS = state.groups;
+          window.IORI_CATEGORY_PARENTS = state.parents;
+        }, {
+          ...buildCardHydrationState(sites, settings),
+          groups: groups.map(group => ({ id: group.id, name: group.name, directCount: group.directCount || 0, children: group.children || [] })),
+          parents: { 1: 0 },
+        });
         await page.addScriptTag({ path: 'public/js/home-cards.js' });
         await page.evaluate(() => window.IoriHome.createCardController().init());
       } else {
@@ -48,10 +70,11 @@ for (const mode of ['home', 'preview']) {
         await page.addScriptTag({ path: 'public/js/admin-settings-preview-render.js' });
         await page.evaluate(() => window.AdminSettings.previewRender.renderFullPreview());
       }
-      const grid = page.locator(mode === 'home' ? '#sitesGrid' : '[data-preview-role="cardGrid"]');
+      // 断言的是真正的卡片网格：首页是分组内的 [data-group-grid]，预览是预览分组内的 .sites-grid
+      const grid = page.locator(mode === 'home' ? '[data-group-grid]' : '[data-preview-role="cardGrid"] .sites-grid');
       for (const width of [320, 375, 390, 430, 767]) {
         await page.setViewportSize({ width, height: 720 });
-        const geometry = await grid.evaluate(grid => ({
+        const geometry = await grid.first().evaluate(grid => ({
           columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
           cards: [...grid.querySelectorAll('.site-card')].map(card => {
             const bounds = card.getBoundingClientRect();
@@ -61,6 +84,7 @@ for (const mode of ['home', 'preview']) {
           }),
         }));
         expect(geometry.columns).toBe(4);
+        expect(geometry.cards.length).toBeGreaterThan(0);
         for (const card of geometry.cards) {
           expect(card.titleWidth, `${mode} ${style} at ${width}px`).toBeGreaterThanOrEqual(24);
           expect(card.iconLeft).toBeGreaterThanOrEqual(card.left);
@@ -71,6 +95,32 @@ for (const mode of ['home', 'preview']) {
     });
   }
 }
+
+test('sites without any category stay visible instead of being filtered out', async ({ page }) => {
+  // 导入的书签可能完全没带分类（或分类记录已被删除），这类书签会落到「未分类」块。
+  // 早期逻辑拿空的 data-primary-cat 和块 id 比较，判定「不属于本块」，
+  // 会把整块卡片标成 data-tab-hidden：首页少一块书签，看起来像数据丢了。
+  const settings = parseSettings([{ key: 'mobile_layout_grid_cols', value: '4' }]);
+  const orphans = [
+    { id: 1, name: 'Google', url: 'https://example.com' },
+    { id: 2, name: 'GitHub', url: 'https://github.com' },
+  ];
+  const css = ['style.css', 'tailwind.min.css'].map(file => readFileSync(new URL(`../public/css/${file}`, import.meta.url), 'utf8')).join('\n');
+  await page.setViewportSize({ width: 375, height: 720 });
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><style>
+      body { margin: 0; } * { transition: none !important; }
+      .site-card { animation: none !important; opacity: 1 !important; transform: none !important; }
+    </style><body><main class="main-content"><section class="max-w-7xl mx-auto px-4 sm:px-6 pb-12"><div class="rounded-2xl"><div id="sitesGrid" class="home-sections">${renderSiteCards(orphans, settings)}</div></div></section></main></body>`);
+  await page.evaluate(state => {
+    window.IORI_CARD_CONFIGS = state.configs;
+    window.IORI_SITES = state.cards;
+  }, buildCardHydrationState(orphans, settings));
+  await page.addScriptTag({ path: 'public/js/home-cards.js' });
+  await page.evaluate(() => window.IoriHome.createCardController().init());
+  await expect(page.locator('[data-group-grid] .site-card')).toHaveCount(2);
+  const widths = await page.locator('[data-group-grid] .site-card').evaluateAll(cards => cards.map(card => card.getBoundingClientRect().width));
+  for (const width of widths) expect(width).toBeGreaterThan(0);
+});
 
 test('style three keeps its transparent shell throughout the frosted flip animation', async ({ page }) => {
   const css = ['style.css', 'tailwind.min.css'].map(file => readFileSync(new URL(`../public/css/${file}`, import.meta.url), 'utf8')).join('\n');

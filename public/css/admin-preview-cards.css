@@ -627,14 +627,50 @@ html.dark .site-card.style-3 .site-title {
   padding: 0 1rem 1rem;
 }
 
+/* 四列：与线上首页保持同一套紧凑规则。320px 宽的手机预览里每张卡片只有 60px 左右，
+   网格与分组块的左右留白必须收窄、图标缩到 20px，否则标题可用宽度不足 24px，
+   看上去只有一个省略号——预览与线上不一致，用户会以为设置没生效。 */
+.home-live-preview[data-device="mobile"][data-grid-cols="4"] .live-card-grid {
+  padding: 0 0.5rem 0.75rem;
+}
+
+.home-live-preview[data-device="mobile"][data-grid-cols="4"] .home-group {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
 .home-live-preview[data-device="mobile"][data-grid-cols="4"]:not(.uses-card-style-3) .live-card-grid {
   --card-padding: 0.625rem 0.25rem;
   gap: 0.5rem;
 }
 
+/* 卡片真正排在预览内层的 .preview-group-grid 里，base 规则的 gap 是 0.6rem，
+   必须按设备/列数对齐线上首页（Tailwind gap-3 sm:gap-4 + 风格三专用规则），
+   否则预览永远比线上挤一点，用户会以为样式没生效。 */
+.home-live-preview[data-device="mobile"] .preview-group-grid {
+  gap: 0.75rem;
+}
+
+.home-live-preview[data-device="desktop"] .preview-group-grid {
+  gap: 1rem;
+}
+
+.home-live-preview[data-device="mobile"][data-grid-cols="4"] .preview-group-grid {
+  gap: 0.5rem;
+}
+
+.home-live-preview[data-device="mobile"].uses-card-style-3:not([data-grid-cols="4"]) .preview-group-grid {
+  gap: 0.625rem;
+}
+
+/* 风格三桌面在线上是网格铺满容器、间距随视口浮动，预览用同一条 clamp */
+.home-live-preview[data-device="desktop"].uses-card-style-3 .preview-group-grid {
+  gap: clamp(12px, 1vw, 20px);
+}
+
 .home-live-preview[data-device="mobile"][data-grid-cols="4"]:not(.uses-card-style-3) :is(.site-icon, .site-icon img, .site-icon div) {
-  width: 1.5rem !important;
-  height: 1.5rem !important;
+  width: 1.25rem !important;
+  height: 1.25rem !important;
 }
 
 .home-live-preview[data-device="mobile"][data-grid-cols="4"] .site-card:not(.style-2):not(.style-3) .site-icon {

@@ -282,15 +282,34 @@ test('narrow mobile compact density styles target configured card and column com
   }
   const compactThreeColumnBlock = blockStart >= 0 ? css.slice(start, end) : '';
 
-  assert.match(compactThreeColumnBlock, /#sitesGrid\.grid-cols-2\.mobile-card-style1/);
-  assert.match(compactThreeColumnBlock, /#sitesGrid\.grid-cols-3\.mobile-card-style1/);
-  assert.match(compactThreeColumnBlock, /#sitesGrid\.grid-cols-3\.mobile-card-style2/);
-  assert.doesNotMatch(compactThreeColumnBlock, /#sitesGrid\.grid-cols-2\.mobile-card-style2/);
+  // 列数与风格类名挂在分组内的 .sites-grid 上（#sitesGrid 只是纵向堆叠容器），
+  // 选择器写回 #sitesGrid.grid-cols-* 会一条都不命中，等于规则失效。
+  assert.match(compactThreeColumnBlock, /\.sites-grid\.grid-cols-2\.mobile-card-style1/);
+  assert.match(compactThreeColumnBlock, /\.sites-grid\.grid-cols-3\.mobile-card-style1/);
+  assert.match(compactThreeColumnBlock, /\.sites-grid\.grid-cols-3\.mobile-card-style2/);
+  assert.doesNotMatch(compactThreeColumnBlock, /\.sites-grid\.grid-cols-2\.mobile-card-style2/);
+  assert.doesNotMatch(compactThreeColumnBlock, /#sitesGrid\.grid-cols-/);
   assert.match(compactThreeColumnBlock, /gap: 0\.5rem/);
   assert.match(compactThreeColumnBlock, /\.site-card-content/);
   assert.match(compactThreeColumnBlock, /\.site-icon/);
   assert.match(compactThreeColumnBlock, /\.site-title/);
   assert.match(compactThreeColumnBlock, /\.site-category/);
+});
+
+test('four-column mobile cards keep room for the title in home and preview CSS', () => {
+  const homeCss = readFileSync('public/css/style.css', 'utf8');
+  const previewCss = readFileSync('public/css/admin-preview-cards.css', 'utf8');
+
+  // 四列时 320px 屏上每张卡片只有 60px 左右：分组块左右留白必须收窄，
+  // 否则图标 + 内边距会把标题挤成省略号（标题可用宽度 < 24px）。
+  assert.match(homeCss, /#sitesGrid > \.home-group:has\(> \.sites-grid\.grid-cols-4\)\s*\{[^}]*padding-left: 8px/);
+  assert.match(homeCss, /\.sites-grid\.grid-cols-4:is\(\.mobile-card-style1, \.mobile-card-style2\)\s*\{[^}]*--card-padding/);
+  assert.match(homeCss, /\.sites-grid\.grid-cols-4:is\(\.mobile-card-style1, \.mobile-card-style2\)[^{]*\.site-icon[^{]*\{[^}]*width: 1\.25rem !important/);
+
+  // 后台预览必须与线上同一套规则，否则预览里标题被挤没、线上却正常（或反过来）。
+  assert.match(previewCss, /\[data-device="mobile"\]\[data-grid-cols="4"\] \.live-card-grid\s*\{[^}]*padding: 0 0\.5rem/);
+  assert.match(previewCss, /\[data-device="mobile"\]\[data-grid-cols="4"\] \.home-group\s*\{[^}]*padding-left: 8px/);
+  assert.match(previewCss, /\[data-device="mobile"\]\[data-grid-cols="4"\][^{]*\.site-icon[^{]*\{[^}]*width: 1\.25rem !important/);
 });
 
 test('style three CSS keeps glass on the icon and titles outside the tile', () => {
@@ -299,8 +318,10 @@ test('style three CSS keeps glass on the icon and titles outside the tile', () =
   assert.match(css, /\.site-card\.style-3 \{/);
   assert.match(css, /\.site-card\.style-3\s*\{[^}]*min-height: 96px;[^}]*height: auto !important/);
   assert.match(css, /--card-background-opacity/);
-  assert.match(css, /#sitesGrid\.desktop-card-style3/);
-  assert.match(css, /#sitesGrid\.mobile-card-style3/);
+  assert.match(css, /\.sites-grid\.desktop-card-style3/);
+  assert.doesNotMatch(css, /#sitesGrid\.desktop-card-style3 \{/);
+  assert.match(css, /\.sites-grid\.mobile-card-style3/);
+  assert.doesNotMatch(css, /#sitesGrid\.mobile-card-style3/);
   assert.match(css, /body\.desktop-page-style3 \.home-search-shell/);
   assert.match(css, /body\.desktop-page-style3 footer/);
   assert.match(css, /body\.mobile-page-style3\s*\{[^}]*--search-engine-text-color/);
