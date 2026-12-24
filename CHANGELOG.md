@@ -22,7 +22,8 @@
 ### 变更
 - `npm run check:versions`（`update-versions.js --check`）：只校验不写文件，检查 HTML 里的 `?v=hash` 与资源内容、自动生成文件是否一致；已纳入 `npm run check` 与 CI
 - `package.json` 补上 `engines`（Node >= 20）与 `license`；GitHub Actions 增加 concurrency 与 15 分钟超时
-- 修正过期的静态资源版本号（`admin-preview-cards.css`、`admin-health.js`），重新编译 `tailwind.min.css`，修正文档中已删除目录与构建说明
+- 资源哈希计算先统一换行为 LF：避免 Windows 本地 CRLF 工作区与 Git 钩子 / Linux CI 算出不同的 `?v=`；重新编译 `tailwind.min.css`（补上当前源码用到但旧产物缺失的工具类）
+- 修正文档中已删除目录与构建说明
 - `wrangler` 补进 `devDependencies`：新克隆仓库 `npm install` 后 `npm run dev` 可直接运行（之前缺包会报找不到命令）
 - 隐藏描述时改为**悬停气泡**显示描述（`site-desc-tip`），不再把描述彻底丢掉
 - 风格三（纯图标）网格铺满容器，卡片宽度随视口宽度与系统缩放自动变化（原来固定 92px，宽屏两侧空一大片）；图标用容器查询 `clamp()` 跟随缩放，宽屏最多 74px

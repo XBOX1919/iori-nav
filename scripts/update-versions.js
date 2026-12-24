@@ -98,7 +98,7 @@ function getFileHash(filePath) {
     return null;
   }
   
-  const content = fs.readFileSync(fullPath);
+  const content = fs.readFileSync(fullPath, 'utf8').replace(/\r\n/g, '\n');
   return crypto.createHash('md5').update(content).digest('hex').substring(0, 8);
 }
 
@@ -125,7 +125,7 @@ function syncWallpaperDefaults({ check = false } = {}) {
     return false;
   }
 
-  const src = fs.readFileSync(srcPath, 'utf8');
+  const src = fs.readFileSync(srcPath, 'utf8').replace(/\r\n/g, '\n');
   const match = src.match(/export const STYLE_DEFAULT_WALLPAPERS = \{[\s\S]*?\n\};/);
   if (!match) {
     throw new Error('无法从 functions/lib/wallpaper-defaults.js 解析 STYLE_DEFAULT_WALLPAPERS');
@@ -183,7 +183,7 @@ function syncCategoryIcons({ check = false } = {}) {
     return false;
   }
 
-  const src = fs.readFileSync(srcPath, 'utf8');
+  const src = fs.readFileSync(srcPath, 'utf8').replace(/\r\n/g, '\n');
   // 去掉 ESM 的 import / export 语法后整段放进 IIFE：文件里没有跨模块依赖，可直接内联
   const body = src
     .replace(/^\s*import[\s\S]*?;\s*$/gm, '')
