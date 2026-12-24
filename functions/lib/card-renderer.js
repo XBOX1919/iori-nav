@@ -24,7 +24,7 @@ export function renderSiteCards(sites, settings) {
 
     const descHtml = config.hideDesc ? '' : `<p class="${config.descClass}">${card.descHtml}</p>`;
 
-    // 描述被隐藏时用悬停气泡补回内容；描述可见但被截断时，前端会保留这个气泡。
+    // 只要有描述就提供整卡悬停气泡；前端初始化时会保留启用类。
     // 不再给标题/链接加原生 title，避免鼠标经过图标或标题时只重复提示标题。
     const showDescTip = card.hasDesc;
     const descTipHtml = showDescTip

@@ -391,34 +391,16 @@
       if (logoImg.complete && logoImg.naturalWidth === 0) handleLogoError();
     }
 
-    // 描述气泡只在两种情况下启用：设置里隐藏了描述，或可见描述确实被截断。
-    // 描述完整显示时不再弹一层重复内容；窗口/卡片宽度变化后重新判断。
+    // 只要书签有描述，悬停整张卡片时就展示完整描述气泡。
+    // 描述本身是否截断只影响页面正文，不影响用户明确要求的悬停提示。
     function syncDescriptionTip(card) {
-      if (!card.querySelector('.site-desc-tip')) return;
-      if (cardConfig.hideDesc) {
+      if (card.querySelector('.site-desc-tip')) {
         card.classList.add('has-desc-tip');
-        return;
       }
-      const desc = card.querySelector('.s4-desc, .site-desc');
-      if (!desc) return;
-      // 卡片可能正被分类标签隐藏（display:none），此时尺寸为 0，不能误判成“未截断”。
-      if (desc.clientWidth === 0) {
-        card.classList.add('has-desc-tip');
-        return;
-      }
-      const clipped = desc.scrollHeight > desc.clientHeight + 1 ||
-        desc.scrollWidth > desc.clientWidth + 1;
-      card.classList.toggle('has-desc-tip', clipped);
     }
 
     function scheduleDescriptionTipSync(card) {
       requestAnimationFrame(() => syncDescriptionTip(card));
-      window.setTimeout(() => syncDescriptionTip(card), 300);
-      const desc = card.querySelector('.s4-desc, .site-desc');
-      if (desc && 'ResizeObserver' in window) {
-        const observer = new ResizeObserver(() => syncDescriptionTip(card));
-        observer.observe(desc);
-      }
     }
 
     function buildLogoHtml(site, imgLoadingAttrs) {
@@ -457,7 +439,7 @@
     function buildDefaultCardInner(site, imgLoadingAttrs) {
       const logoHtml = buildLogoHtml(site, imgLoadingAttrs);
       const descHtml = cardConfig.hideDesc ? '' : `<p class="${cardConfig.descClass}">${site.descHtml}</p>`;
-      // 隐藏描述时用悬停气泡补回内容；可见但截断时由 syncDescriptionTip 决定是否启用。
+      // 有描述即可在悬停整张卡片时展示完整内容。
       const descTipHtml = site.hasDesc
         ? `<span class="site-desc-tip" role="tooltip">${site.descHtml}</span>`
         : '';

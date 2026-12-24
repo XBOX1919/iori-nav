@@ -25,8 +25,8 @@ export const SCHEMA_VERSION = 'v15';
 export const PREVIOUS_SCHEMA_VERSION = 'v14';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
-// v63：块内分类标签改为父级直接内容/子分类切换，卡片去掉标题原生 tooltip 并补描述气泡。
-export const HOME_CACHE_VERSION = 'v63';
+// v64：描述气泡按用户要求对所有有描述的卡片启用，并刷新前端资源哈希。
+export const HOME_CACHE_VERSION = 'v64';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //
