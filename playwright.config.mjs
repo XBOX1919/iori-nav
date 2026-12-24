@@ -19,7 +19,8 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list']],
+  // CI 上额外产出一份 HTML 报告，失败时作为 artifact 上传
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
 
   use: {
     baseURL: BASE_URL,
@@ -36,14 +37,17 @@ export default defineConfig({
     },
   ],
 
-  // 自动拉起本地开发服务器；独立端口 + 独立持久化目录 + 不复用已有进程，
-  // 确保跑的是当前代码，也不会污染开发者本地的 D1 / KV 数据
-  webServer: {
-    command: `npm run dev -- --port ${PORT} --persist-to ${PERSIST_TO}`,
-    url: BASE_URL,
-    reuseExistingServer: false,
-    timeout: 180_000,
-    stdout: 'ignore',
-    stderr: 'pipe',
-  },
+  // 平时由 scripts/run-e2e.mjs 自己拉起并整棵回收本地服务（它设置 E2E_EXTERNAL_SERVER=1）：
+  // Playwright 自带的 webServer 在 Windows 上只能杀掉 npm 包装层，wrangler / workerd
+  // 孙进程会残留并握住管道，导致用例跑完却打不出汇总、进程不退出。
+  webServer: process.env.E2E_EXTERNAL_SERVER
+    ? undefined
+    : {
+      command: `npm run dev -- --port ${PORT} --persist-to ${PERSIST_TO}`,
+      url: BASE_URL,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
 });

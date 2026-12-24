@@ -32,3 +32,38 @@ jobs:
 
       - name: 检查语法、扩展包和测试
         run: npm run check
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 安装 Chromium
+        run: npx playwright install --with-deps chromium
+
+      # scripts/run-e2e.mjs 自己拉起并回收 wrangler 本地服务：仓库里的 wrangler.toml 是
+      # gitignore 的本地配置，CI 上会从 wrangler.example.toml 生成一份临时配置。
+      # 没有配置 E2E_ADMIN_USER / E2E_ADMIN_PASS，依赖后台凭据的用例会自动跳过。
+      - name: 端到端测试
+        run: npm run test:e2e
+
+      - name: 上传失败现场
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

@@ -1,7 +1,8 @@
 import { test, expect, chromium } from '@playwright/test';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { copyExtension } from './helpers/copy-directory.mjs';
 
 const USER = process.env.E2E_ADMIN_USER;
 const PASS = process.env.E2E_ADMIN_PASS;
@@ -110,7 +111,7 @@ test('Chrome 扩展双向同步、隐私选项、冲突、删除模式与撤销�
 
   const temporary = mkdtempSync(path.join(tmpdir(), 'iori-sync-e2e-'));
   const extensionPath = path.join(temporary, 'extension');
-  cpSync(path.resolve('extension'), extensionPath, { recursive: true });
+  copyExtension(extensionPath);
   // 测试配置模拟用户已授予本站权限；不依赖操作系统的原生权限弹窗。
   const manifestPath = path.join(extensionPath, 'manifest.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));

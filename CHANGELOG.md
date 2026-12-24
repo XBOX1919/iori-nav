@@ -22,8 +22,13 @@
 - 新增 ESLint 扁平配置（`eslint.config.mjs`）与 `npm run lint`，并接入 `npm run check` 与 CI：拦住未定义变量、重复键、不可达代码这类真问题，格式类规则不启用
 - `test/update-staged-versions.test.mjs` 改为跨平台解析 `git` / POSIX shell：Windows 上自动找 Git for Windows 的 `git.exe` / `bash.exe`，找不到时整组 `t.skip` 并打印原因（原来 13 个用例在 Windows 上必红，`npm run check` 形同失效）
 - 依赖漏洞修复：`npm audit` 由 6 条（4 high）降到 0，全部为 dev 传递依赖
+- 端到端测试改为自己管服务器生命周期（`scripts/run-e2e.mjs`）：Playwright 的 `webServer` 在 Windows 上只能杀掉 `npm` 包装层，`wrangler` 与两个 `workerd` 孙进程会残留并继续握着 stdout/stderr 管道，导致 73 个用例全部跑完却打不出汇总行、进程也不退出（只能手动 kill）。现在由脚本启动 `wrangler pages dev`、探活后执行用例，结束时按进程树回收（Windows `taskkill /T /F`，POSIX 进程组），并透传退出码；`npm run test:e2e` 与 `test:e2e:ui` 都已切过来
+- e2e 接回 GitHub Actions：`check.yml` 新增 `e2e` job（安装 Chromium → 跑整套 → 失败时上传 `playwright-report` / `test-results`）。CI 上没有 `wrangler.toml` 时脚本会按 `wrangler.example.toml` 生成一份占位配置；`wrangler pages dev` 不支持 `--config` 指定其他路径，所以这份配置只能落在仓库根目录（已在 `.gitignore` 里）
+- Windows 上 `taskkill` 不在 PATH 时进程回收会静默失败，服务器变成没人管的遗留进程：改用绝对路径 `%SystemRoot%\System32\taskkill.exe`，并保留 `child.kill()` 兜底
+- `fs.cpSync(dir, { recursive: true })` 在本机 node 24.21.0 / Windows 上会让进程直接崩溃（退出码 `0xC0000409`，表现是 Playwright 报 `worker process exited unexpectedly`、用例 0ms 结束且没有任何堆栈）：5 个扩展相关用例改用 `e2e/helpers/copy-directory.mjs` 逐条复制
 
 ### 修复
+- 多分类建表失败后被永久缓存成「已完成」：`ensureSiteCategoryTable` 的 `catch` 里照样把 `ready` 置为 `true`，一次瞬态失败（本地 dev 热重载时 `env.NAV_DB.batch` 短暂不可用即会触发）就让它在这个 isolate 的整条生命周期里不再重试，多分类静默失效、只剩一行容易被忽略的告警。现在失败不缓存、下次请求自动重试、告警只报一次，`batch` 不可用时退化为逐条执行（两条 DDL 幂等，语义等价）
 - 首页四列手机布局：卡片标题被图标挤成省略号。四列时分组块左右留白收窄到 8px、图标从 24px 缩到 20px，320px 屏上标题可用宽度从约 20px 回到 27px 以上；后台预览同步同一套规则，预览与线上不再一个挤没一个正常
 - 首页分组后的死选择器：`style.css` 仍用 `#sitesGrid.grid-cols-*` 匹配列数，但列数和风格类名挂在分组内的 `.sites-grid` 上，四列紧凑规则与 389px 以下的二/三列规则实际一条都没命中
 - 无分类书签被块头标签筛选隐藏：书签没有分类（导入数据或分类记录被删）时主分类为空，被判定「不属于本块」并加上 `data-tab-hidden`，整块书签在首页凭空消失

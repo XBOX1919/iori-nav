@@ -10,22 +10,29 @@ import { queryInChunks } from './d1-chunks';
 export const MAX_CATEGORIES_PER_SITE = 8;
 
 let ready = false;
+let warned = false;
 
-// 多分类是「增强」而不是「必需」：建表/回填/写成员任何一步失败都不能拖垮书签主流程，
+// 多分类是「增强」而不是「必需」：建表/回填任何一步失败都不能拖垮书签主流程，
 // 主分类仍然写在 sites.catelog_id 上，页面照常能用。
+// 但失败绝不能缓存成"已完成"——那会让多分类在这个 isolate 的整条生命周期里永久失效，
+// 只留一行容易被忽略的日志。这里保持 ready=false，下次请求自动重试，日志只报一次。
 export async function ensureSiteCategoryTable(env) {
   if (ready) return;
 
+  const statements = [
+    env.NAV_DB.prepare(`CREATE TABLE IF NOT EXISTS site_categories (
+      site_id INTEGER NOT NULL,
+      catelog_id INTEGER NOT NULL,
+      create_time TEXT DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (site_id, catelog_id)
+    )`),
+    env.NAV_DB.prepare('CREATE INDEX IF NOT EXISTS idx_site_categories_catalog ON site_categories(catelog_id)'),
+  ];
+
   try {
-    await env.NAV_DB.batch([
-      env.NAV_DB.prepare(`CREATE TABLE IF NOT EXISTS site_categories (
-        site_id INTEGER NOT NULL,
-        catelog_id INTEGER NOT NULL,
-        create_time TEXT DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (site_id, catelog_id)
-      )`),
-      env.NAV_DB.prepare('CREATE INDEX IF NOT EXISTS idx_site_categories_catalog ON site_categories(catelog_id)'),
-    ]);
+    // batch 缺失时逐条执行：两条 DDL 都是幂等的，语义等价，只是少一次往返
+    if (typeof env.NAV_DB.batch === 'function') await env.NAV_DB.batch(statements);
+    else for (const statement of statements) await statement.run();
 
     // 回填：已有书签把当前 catelog_id 作为初始成员。幂等，冷启动时跑一次即可。
     await env.NAV_DB.prepare(
@@ -33,7 +40,11 @@ export async function ensureSiteCategoryTable(env) {
        SELECT id, catelog_id FROM sites WHERE catelog_id IS NOT NULL`
     ).run();
   } catch (error) {
-    console.warn('site_categories init skipped:', error?.message || error);
+    if (!warned) {
+      warned = true;
+      console.warn('site_categories init failed, will retry on next request:', error?.message || error);
+    }
+    return;
   }
 
   ready = true;

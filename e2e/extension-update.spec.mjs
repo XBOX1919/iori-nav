@@ -1,8 +1,9 @@
 import { test, expect, chromium } from '@playwright/test';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { copyExtension } from './helpers/copy-directory.mjs';
 import { EXTENSION_UPDATE_URL, EXTENSION_RELEASES_URL } from '../extension/update-check.js';
 import { extensionRelease } from '../test/helpers/extension-release-fixture.mjs';
 
@@ -37,7 +38,7 @@ test('扩展提示新版，原目录更新和重新加载保留连接与同步�
   const siteUrl = `http://127.0.0.1:${server.address().port}`;
   const temporary = mkdtempSync(path.join(tmpdir(), 'iori-extension-update-e2e-'));
   const extensionPath = path.join(temporary, 'extension');
-  cpSync(path.resolve('extension'), extensionPath, { recursive: true });
+  copyExtension(extensionPath);
   // 临时副本用本地服务器模拟 GitHub API，覆盖真实网络超时且不依赖公网。
   const checkPath = path.join(extensionPath, 'update-check.js');
   const checkUrl = `${siteUrl}/github-release`;

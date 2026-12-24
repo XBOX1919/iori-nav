@@ -1,8 +1,9 @@
 import { test, expect, chromium } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { copyExtension } from './helpers/copy-directory.mjs';
 
 test.use({ trace: 'off' });
 
@@ -48,7 +49,7 @@ test('新浏览器从站点多选或全选分类，下载到书签栏并保留�
   const token = await page.inputValue('#syncToken');
   const temporary = mkdtempSync(path.join(tmpdir(), 'iori-sync-bootstrap-e2e-'));
   const extensionPath = path.join(temporary, 'extension');
-  cpSync(path.resolve('extension'), extensionPath, { recursive: true });
+  copyExtension(extensionPath);
   const manifestPath = path.join(extensionPath, 'manifest.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const site = new URL(baseURL);

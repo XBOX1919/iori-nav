@@ -1,8 +1,9 @@
 import { test, expect, chromium } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { copyExtension } from './helpers/copy-directory.mjs';
 
 test.use({ trace: 'off' });
 
@@ -30,7 +31,7 @@ test('Chrome 多选去重、双向同步和跨根移动，缺失任一根目录�
   const token = await page.inputValue('#syncToken');
   const temporary = mkdtempSync(path.join(tmpdir(), 'iori-sync-multiple-e2e-'));
   const extensionPath = path.join(temporary, 'extension');
-  cpSync(path.resolve('extension'), extensionPath, { recursive: true });
+  copyExtension(extensionPath);
   const manifestPath = path.join(extensionPath, 'manifest.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const site = new URL(baseURL);
