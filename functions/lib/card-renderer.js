@@ -52,7 +52,7 @@ export function renderSiteCards(sites, settings) {
             <div class="flex items-start">
               <div class="${config.siteIconClass}">
                 ${card.logoUrlHtml
-        ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="${config.logoClass}" ${imgLoadingAttrs}>`
+        ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="${config.logoClass}" data-logo-img ${imgLoadingAttrs}>`
         : `<div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner">${card.cardInitialHtml}</div>`
       }
               </div>
@@ -84,7 +84,7 @@ function renderCompactCard(card, config, imgLoadingAttrs) {
     ? ''
     : `<span class="s4-desc" title="${card.descHtml}">${card.descHtml}</span>`;
   const logoHtml = card.logoUrlHtml
-    ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="s4-logo" ${imgLoadingAttrs}>`
+    ? `<img src="${card.logoUrlHtml}" alt="${card.nameHtml}" width="40" height="40" class="s4-logo" data-logo-img ${imgLoadingAttrs}>`
     : `<span class="s4-logo s4-logo-fallback">${card.cardInitialHtml}</span>`;
 
   return `

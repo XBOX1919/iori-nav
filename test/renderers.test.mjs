@@ -51,6 +51,24 @@ test('renderSiteCards reflects layout options used by SSR cards', () => {
   assert.doesNotMatch(html, /copy-btn/);
 });
 
+test('SSR logos expose the client fallback hook in default and compact styles', () => {
+  const site = {
+    id: 42,
+    name: 'grok',
+    url: 'https://grok.com',
+    logo: 'https://faviconsnap.com/api/favicon?url=grok.com',
+    catelog_name: 'AI',
+  };
+
+  for (const cardStyle of ['style1', 'style4']) {
+    const html = renderSiteCards([site], parseSettings([
+      { key: 'layout_card_style', value: cardStyle },
+    ]));
+    assert.match(html, /<img[^>]+data-logo-img/, `${cardStyle} 首屏图标必须接入失败回退`);
+    assert.match(html, /src="\/api\/icon\?url=grok\.com"/, '旧自动图标应切到本站代理');
+  }
+});
+
 test('style three renders compact navigation tiles and hides secondary content', () => {
   const settings = parseSettings([
     { key: 'layout_hide_desc', value: 'false' },

@@ -1,6 +1,6 @@
 // functions/api/pending/[id].js
 import { isAdminAuthenticated, errorResponse, jsonResponse, clearGraphCache, markHomeCacheDirty, normalizeSortOrder } from '../../_middleware';
-import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
+import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey, DEFAULT_ICON_API } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
 
@@ -68,7 +68,7 @@ export async function onRequestPut(context) {
       return errorResponse('该 URL 已存在，请勿重复添加', 409);
     }
 
-    const iconAPI = env.ICON_API || 'https://faviconsnap.com/api/favicon?url=';
+    const iconAPI = env.ICON_API || DEFAULT_ICON_API;
     sanitizedLogo = buildFaviconUrl(sanitizedUrl, sanitizedLogo, iconAPI);
     const category = await env.NAV_DB.prepare('SELECT catelog, is_private FROM category WHERE id = ?').bind(catelogId).first();
     if (!category) {

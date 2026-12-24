@@ -40,6 +40,11 @@
 - 删除 `functions/lib/site-categories.js` 中从未被调用的 `findExistingCategoryIds`
 - 删除体检面板里残留的标签云、标签筛选、创建标签等死代码（约 170 行）
 
+### 修复
+- 首页 SSR 首屏图标补齐 `data-logo-img` 并在初始化时绑定失败回退；图片超时、404 或返回不可解码内容时显示书签名称首字符，紧凑卡片保持原尺寸且文字居中
+- 图标服务默认改为 `/api/icon?url=`；旧书签中自动生成的 faviconsnap 地址在渲染时自动切到自建代理，不改数据库、不影响用户自定义 Logo 地址
+- `HOME_CACHE_VERSION` 升至 `v62`，避免首页继续命中没有图标回退标记的旧 HTML 缓存
+
 ### 测试
 - 新增 `test/api-icon.test.mjs`、`test/api-wallpaper.test.mjs`：覆盖内网图标地址拦截、壁纸参数校验与错误信息不泄露
 

@@ -9,6 +9,7 @@ import { buildTwoWaySyncStatements } from '../../lib/bookmark-sync-two-way-store
 import { buildSyncWriteGuards, buildSyncScopeLimitGuard, SYNC_DELETE_GUARD_ERROR, SYNC_SCOPE_LIMIT_ERROR } from '../../lib/bookmark-sync-delete-guard';
 import { preserveInitialSyncRoots } from '../../lib/bookmark-sync-folder-store';
 import { isSiteUrlConflict } from '../../lib/site-url';
+import { DEFAULT_ICON_API } from '../../lib/utils';
 
 const DELETE_GUARD_ERROR_PATTERN = new RegExp(`(?:^|:\\s*)${SYNC_DELETE_GUARD_ERROR}(?=:|\\s|$)`);
 
@@ -106,7 +107,7 @@ export async function onRequestPost({ request, env, data = {} }) {
     const readStatements = isTwoWay ? syncPlanReadStatements(env.NAV_DB, planData.readScope) : [];
     const buildStatements = isTwoWay ? buildTwoWaySyncStatements : buildBookmarkSyncStatements;
     const { statements, hasMore } = buildStatements(env.NAV_DB, plan, new Set(confirmed),
-      env.ICON_API || 'https://faviconsnap.com/api/favicon?url=');
+      env.ICON_API || DEFAULT_ICON_API);
     const hasWrites = statements.length > 0;
     // 在首批事务内保留按名称找到的根；后续分类合并也会同步改写这些关联。
     const initialRoots = isTwoWay && !client.source_id && hasMore && snapshot.folderIds && !snapshot.projectRoots

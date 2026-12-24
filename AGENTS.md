@@ -223,7 +223,7 @@ function showToast(message) {
 | `SITE_NAME` | 网站名称 | `灰色轨迹` |
 | `SITE_DESCRIPTION` | 首页副标题 | `一个优雅、快速、易于部署的书签（网址）收藏与分享平台，完全基于 Cloudflare 全家桶构建` |
 | `FOOTER_TEXT` | 首页页脚 | `曾梦想仗剑走天涯` |
-| `ICON_API` | 图标 API | `https://faviconsnap.com/api/favicon?url=` |
+| `ICON_API` | 图标 API | `/api/icon?url=`（自建代理，可覆盖） |
 | `AI_REQUEST_DELAY` | AI 描述补全调用间隔（毫秒） | `1500` |
 
 > `DISPLAY_CATEGORY` 已废弃，当前代码不会读取该变量。

@@ -1,6 +1,6 @@
 // functions/api/config/index.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
-import { serverErrorResponse, escapeLikePattern, buildFaviconUrl, normalizeUrlKey, parsePagination } from '../../lib/utils';
+import { serverErrorResponse, escapeLikePattern, buildFaviconUrl, normalizeUrlKey, parsePagination, DEFAULT_ICON_API } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
 import { getTagsBySiteIds, normalizeTags, setTags } from '../../lib/site-tags';
@@ -147,7 +147,7 @@ export async function onRequestPost(context) {
   try {
     const config = await request.json();
     const { name, url, logo, desc, catelogId, sort_order, is_private } = config;
-    const iconAPI = env.ICON_API || 'https://faviconsnap.com/api/favicon?url=';
+    const iconAPI = env.ICON_API || DEFAULT_ICON_API;
 
     const nameResult = normalizeBookmarkName(name);
     if (!nameResult.ok) return errorResponse(nameResult.message, 400);

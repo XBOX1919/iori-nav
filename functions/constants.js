@@ -25,8 +25,8 @@ export const SCHEMA_VERSION = 'v15';
 export const PREVIOUS_SCHEMA_VERSION = 'v14';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
-// v61：块头新增子分类标签、侧栏补子分类层级、收起侧栏后出现浮动展开按钮，需再刷一次首页缓存。
-export const HOME_CACHE_VERSION = 'v61';
+// v62：首屏图标增加文字回退标记，旧 faviconsnap 自动图标在渲染时切到本站代理。
+export const HOME_CACHE_VERSION = 'v62';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //

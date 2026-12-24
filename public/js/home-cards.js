@@ -350,13 +350,24 @@
       if (!logoImg) return;
       const swapToInitial = () => {
         if (!logoImg.isConnected) return;
-        const fallback = document.createElement('div');
-        fallback.className = 'w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner';
-        fallback.innerHTML = site.cardInitialHtml;
+        const isCompact = logoImg.classList.contains('s4-logo');
+        const fallback = document.createElement(isCompact ? 'span' : 'div');
+        // 紧凑卡必须沿用 s4-logo 的尺寸规则，不能换成普通卡的 w-10 把布局撑坏
+        fallback.className = isCompact
+          ? 's4-logo s4-logo-fallback'
+          : 'w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center text-white font-semibold text-lg shadow-inner';
+        if (site?.cardInitialHtml) {
+          // 卡片视图模型已经做过 HTML 转义
+          fallback.innerHTML = site.cardInitialHtml;
+        } else {
+          fallback.textContent = (logoImg.alt || '站').trim().charAt(0).toUpperCase() || '站';
+        }
+        fallback.setAttribute('role', 'img');
+        fallback.setAttribute('aria-label', `${logoImg.alt || '书签'}图标`);
         logoImg.replaceWith(fallback);
       };
       logoImg.addEventListener('error', swapToInitial, { once: true });
-      // 命中边缘缓存的 404 可能先于监听器返回，这里补一次同步检查
+      // 缓存中的失败响应可能先于 DOMContentLoaded 返回，这里补一次同步检查
       if (logoImg.complete && logoImg.naturalWidth === 0) swapToInitial();
     }
 
@@ -591,8 +602,14 @@
       bindGroupTabs();
       animateCardBatch(initialCards);
 
+      // SSR 首屏不会经过 createCardElement，必须在这里单独绑定图标失败回退。
+      // 否则第三方图标超时/返回破图时，首屏只会显示浏览器破图标和 alt 文本。
+      const initialSitesById = new Map(
+        (window.IORI_SITES || []).map(site => [String(site.id), site])
+      );
       initialCards.forEach((card) => {
         bindCardAnimationCleanup(card);
+        bindLogoFallback(card, initialSitesById.get(String(card.dataset.id)));
       });
 
       mobileCardQuery?.addEventListener('change', () => {

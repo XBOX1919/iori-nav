@@ -1,6 +1,6 @@
 // functions/api/config/import.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
-import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
+import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey, DEFAULT_ICON_API } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import {
     normalizeBookmarkDesc,
@@ -231,7 +231,7 @@ export async function onRequestPost(context) {
     let itemsAdded = 0;
     let itemsUpdated = 0;
     let itemsSkipped = sitesToImport.length - preparedSites.size;
-    const iconAPI = env.ICON_API || 'https://faviconsnap.com/api/favicon?url=';
+    const iconAPI = env.ICON_API || DEFAULT_ICON_API;
 
     for (const [dedupKey, site] of preparedSites) {
         const { existing, url: sanitizedUrl, name: sanitizedName, desc: sanitizedDesc } = site;

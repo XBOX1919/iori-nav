@@ -1,4 +1,4 @@
-import { escapeHTML, sanitizeUrl, sanitizeLogoSrc } from './utils';
+import { escapeHTML, sanitizeUrl, normalizeDisplayLogoSrc } from './utils';
 import { resolveBackgroundTransparency } from './settings-parser';
 
 function getDeviceSetting(settings, device, key, fallback = '') {
@@ -79,7 +79,7 @@ export function buildCardTemplateConfig(settings = {}, device = 'desktop') {
 export function buildCardViewModel(site) {
   const rawName = site?.name || '未命名';
   const normalizedUrl = sanitizeUrl(site?.url);
-  const normalizedLogo = sanitizeLogoSrc(site?.logo);
+  const normalizedLogo = normalizeDisplayLogoSrc(site?.logo);
   const rawCatalog = site?.catelog_name || site?.catelog || '未分类';
   const rawDesc = site?.desc || '暂无描述';
   const tags = Array.isArray(site?.tags) ? site.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [];

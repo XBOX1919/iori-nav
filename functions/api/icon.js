@@ -2,9 +2,9 @@
 //
 // 自建网站图标（favicon）代理 + 边缘缓存。
 //
-// 背景：项目默认把卡片 logo 指向第三方接口（faviconsnap.com）。国内访问该域名
+// 背景：旧版本默认把卡片 logo 指向第三方接口（faviconsnap.com）。国内访问该域名
 // 经常慢或直接失败，表现就是「卡片一格格空白 / 一直在转圈」，而且每张卡片都是一次
-// 站外请求。把 ICON_API 换成 /api/icon?url= 之后：
+// 站外请求。现在默认使用 /api/icon?url=，旧自动图标也会在展示时迁移到这里：
 //   1. 由自己的 Worker 去抓 favicon.ico / favicon.svg / apple-touch-icon，抓不到再退到公共图标源；
 //   2. 结果写进 Cloudflare 边缘缓存（Cache API，不占 KV 写入次数），30 天有效；
 //   3. 全部失败时当场生成「首字母」SVG 占位图，不会出现破图（6 小时后再试真图标）。

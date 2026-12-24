@@ -218,6 +218,10 @@ export function escapeLikePattern(str) {
     return String(str).replace(/[%_\\]/g, c => '\\' + c);
 }
 
+// 默认走本站图标代理：自带边缘缓存、抓取超时预算和首字母 SVG 兜底。
+// 环境变量 ICON_API 仍可覆盖；不要再把第三方慢接口作为默认值。
+export const DEFAULT_ICON_API = '/api/icon?url=';
+
 /**
  * 为给定 URL 生成 favicon 图标地址
  * @param {string} siteUrl - 站点 URL
@@ -265,6 +269,33 @@ export function sanitizeLogoSrc(value) {
     }
 
     return '';
+}
+
+/**
+ * 展示时把旧版本自动生成的 faviconsnap 地址切到本站代理。
+ *
+ * 旧书签的 logo 已持久化为完整第三方 URL，仅修改 ICON_API 不会追溯更新它们。
+ * 这里只识别旧系统自动生成的固定接口，不改数据库，也不碰用户自定义图标地址；
+ * 因而升级后老数据同样能使用边缘缓存、4.5 秒抓取预算和首字母 SVG 兜底。
+ */
+export function normalizeDisplayLogoSrc(value) {
+    const safeValue = sanitizeLogoSrc(value);
+    if (!safeValue) return '';
+
+    try {
+        const parsed = new URL(safeValue);
+        if (parsed.hostname !== 'faviconsnap.com' || parsed.pathname !== '/api/favicon') {
+            return safeValue;
+        }
+        const rawTarget = parsed.searchParams.get('url');
+        if (!rawTarget) return safeValue;
+        const target = new URL(/^https?:\/\//i.test(rawTarget) ? rawTarget : `https://${rawTarget}`);
+        if (!target.hostname) return safeValue;
+        return `${DEFAULT_ICON_API}${encodeURIComponent(target.host)}`;
+    } catch {
+        // 不是绝对 URL（例如已经是 /api/icon?url=...）时保持原值
+        return safeValue;
+    }
 }
 
 /**

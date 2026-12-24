@@ -1,6 +1,6 @@
 // functions/api/update-description.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../_middleware';
-import { serverErrorResponse, buildFaviconUrl } from '../lib/utils';
+import { serverErrorResponse, buildFaviconUrl, DEFAULT_ICON_API } from '../lib/utils';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeOptionalBookmarkUrl } from '../lib/validators';
 
 export async function onRequestPost(context) {
@@ -36,7 +36,7 @@ export async function onRequestPost(context) {
       return errorResponse('Bookmark not found', 404);
     }
 
-    const iconAPI = env.ICON_API || 'https://faviconsnap.com/api/favicon?url=';
+    const iconAPI = env.ICON_API || DEFAULT_ICON_API;
     const sanitizedLogo = buildFaviconUrl(urlResult.value, logoResult.value, iconAPI);
 
     // 3. 更新数据库

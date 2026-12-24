@@ -1,6 +1,6 @@
 // functions/api/config/[id].js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
-import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
+import { serverErrorResponse, buildFaviconUrl, normalizeUrlKey, DEFAULT_ICON_API } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeBookmarkName } from '../../lib/validators';
 import { getTagsBySiteIds, normalizeTags, purgeSiteRelations, setTags } from '../../lib/site-tags';
@@ -107,7 +107,7 @@ export async function onRequestPut(context) {
       }
     }
 
-    const iconAPI = env.ICON_API || 'https://faviconsnap.com/api/favicon?url=';
+    const iconAPI = env.ICON_API || DEFAULT_ICON_API;
     sanitizedLogo = buildFaviconUrl(sanitizedUrl, sanitizedLogo, iconAPI);
 
     const categoryResult = await env.NAV_DB.prepare('SELECT is_private FROM category WHERE id = ?').bind(primaryCategoryId).first();
