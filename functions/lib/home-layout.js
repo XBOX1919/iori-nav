@@ -107,7 +107,13 @@ export function buildCardGridLayout(S) {
   const mobileGridCols = normalizeGridCols(S.mobile_layout_grid_cols, { min: 1, max: 6, fallback: '3' });
   const desktopIconSize = normalizeIconSize(S.card_icon_size);
   const mobileIconSize = normalizeIconSize(S.mobile_card_icon_size);
-  const iconSizeClass = desktopIconSize || mobileIconSize ? 'card-icon-custom' : '';
+  // 桌面与手机端分别挂类名：只设置了桌面图标尺寸时，手机端不能拿到
+  // card-icon-custom 却没有 --card-icon-size（CSS 变量失效会让图片 width 退回 auto，
+  // 按原始尺寸把整页撑爆）。两端分别由 @media 规则消费对应类名。
+  const iconSizeClass = [
+    desktopIconSize ? 'card-icon-custom' : '',
+    mobileIconSize ? 'mobile-card-icon-custom' : '',
+  ].filter(Boolean).join(' ');
   const mobileCardStyleClass = getCardStyleGridClass(S.mobile_layout_card_style, 'mobile');
   const desktopCardStyleClass = getCardStyleGridClass(S.layout_card_style, 'desktop');
   // 风格四是「左图标 + 标题 + 单行描述」的横条卡，需要铺满整格，不再居中收缩

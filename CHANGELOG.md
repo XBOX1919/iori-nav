@@ -22,8 +22,11 @@
 
 ### 体验
 - 手机端首页体验优化（≤767px）：头部不再叠加 `py-10` 与 `.home-horizontal-header` 的 2rem 上下留白（390px 视口头部 369px → 257px，首屏即可看到书签分组）；标题 26px、副标题两行截断、统计行与一言压成单行；分组白卡与卡片间距收紧；3 列 / 2 列卡片网格改用 `auto-fit`，1 张卡占满整行并切换为横向行（保留完整标题与分类），2 张卡平分一行，3 列在窄屏（<约 385px 内容宽）自动降为 2 列，4 列及以上 / 风格三 / 风格四沿用原规则；顶部悬浮按钮补玻璃底、触屏点按不残留 hover 放大；深色模式统计标题补浅色、卡片描边收淡
+- 修复线上真实配置下手机端图标撑爆页面：后台只设置了桌面图标大小（如 50px）、手机图标大小留空时，网格仍带 `card-icon-custom`，手机端没有 `--card-icon-size`，`width: var(--card-icon-size)` 失效退回 `auto`，图标按原图尺寸（最大 2000×2000）铺满屏幕盖住分组和卡片。现在桌面 / 手机分别挂 `card-icon-custom` 与 `mobile-card-icon-custom`，对应规则只在各自断点生效；`#sitesGrid` 提供 `2.5rem` 兜底变量，手机自定义尺寸规则放到文件末尾并提权，不被 `<400px` / `<389px` 紧凑规则覆盖
+- 手机端 `category-pos-left` 布局补上去掉 `header > div` 的 `py-8`（此前只处理了 `.home-horizontal-header`，线上头部仍多占 64px）；自定义壁纸下给移动端标题 / 副标题加柔和暗影，白字落在浅色壁纸上也能看清
 
 ### 变更
+- `HOME_CACHE_VERSION` 升至 `v71`（桌面 / 手机图标类名拆分，SSR 输出的网格类名变化，旧缓存整版作废）
 - `HOME_CACHE_VERSION` 升至 `v70`（手机端优化改了 `style.min.css`，缓存 HTML 中的资源版本号必须更新才能让浏览器拿到新样式）
 - 首页渲染逻辑拆分：外观（主题/网格列数/风格类名）→ `functions/lib/home-layout.js`，分类树与侧栏计数 → `home-categories.js`，左侧栏与「全部」入口 → `home-rail.js`；`functions/index.js` 只留编排
 - `HOME_CACHE_VERSION` 升至 `v69`（SSR 首屏图片优先级输出变化，旧缓存整版作废）

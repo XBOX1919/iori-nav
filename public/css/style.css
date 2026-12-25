@@ -737,26 +737,36 @@ html.dark .site-card.style-3 {
 }
 
 /* 自定义图标尺寸：后台「图标大小」把 --card-icon-size 写到网格上，
-   留空时不写变量，仍走各风格自带的尺寸（上面那些 clamp / 2.5rem 规则）。 */
-.card-icon-custom .site-card .site-icon img,
-.card-icon-custom .site-card .site-icon div {
-  width: var(--card-icon-size) !important;
-  height: var(--card-icon-size) !important;
-  max-width: none;
-  max-height: none;
+   留空时不写变量，仍走各风格自带的尺寸（上面那些 clamp / 2.5rem 规则）。
+   桌面与手机端用不同类名分开挂，避免只设了桌面尺寸时手机端拿到自定义规则
+   却没有 --card-icon-size（变量失效会让 width 退回 auto，图标按原图尺寸撑爆页面）。 */
+/* 兜底值：必须写在 #sitesGrid 而不是卡片网格自身，否则会覆盖从 #sitesGrid 继承下来的
+   后台自定义尺寸；需要时由首页 <head> 里按断点注入的 #sitesGrid 规则覆盖。 */
+#sitesGrid {
+  --card-icon-size: 2.5rem;
 }
 
-/* 各风格的默认尺寸（如 `.site-card:not(.style-2):not(.style-3) .site-icon { 2.5rem }`）
-   特异性比这条高，会让用户显式设置的图标大小整条失效（style1 上永远是 40px）。
-   所以和上面的 img/div 一样用 !important：用户设了就由用户说了算。 */
-.card-icon-custom .site-card .site-icon {
-  width: var(--card-icon-size) !important;
-  max-width: 100%;
-}
+@media (min-width: 768px) {
+  .card-icon-custom .site-card .site-icon img,
+  .card-icon-custom .site-card .site-icon div {
+    width: var(--card-icon-size) !important;
+    height: var(--card-icon-size) !important;
+    max-width: none;
+    max-height: none;
+  }
 
-/* 风格三图标外面还有一层白色圆角底，按 1.7 倍留白，视觉上和自动尺寸一致 */
-.card-icon-custom .site-card.style-3 .site-icon {
-  width: min(calc(var(--card-icon-size) * 1.7), 100%) !important;
+  /* 各风格的默认尺寸（如 `.site-card:not(.style-2):not(.style-3) .site-icon { 2.5rem }`）
+     特异性比这条高，会让用户显式设置的图标大小整条失效（style1 上永远是 40px）。
+     所以和上面的 img/div 一样用 !important：用户设了就由用户说了算。 */
+  .card-icon-custom .site-card .site-icon {
+    width: var(--card-icon-size) !important;
+    max-width: 100%;
+  }
+
+  /* 风格三图标外面还有一层白色圆角底，按 1.7 倍留白，视觉上和自动尺寸一致 */
+  .card-icon-custom .site-card.style-3 .site-icon {
+    width: min(calc(var(--card-icon-size) * 1.7), 100%) !important;
+  }
 }
 
 .site-card.style-3 .flex-1 {
@@ -2377,14 +2387,16 @@ html.dark .s4-name { color: #e5e7eb; }
   text-overflow: ellipsis;
 }
 html.dark .s4-desc { color: rgba(229, 231, 235, 0.6); }
-/* 图标大小自定义对风格四同样生效 */
-.card-icon-custom .site-card.style-4 .s4-icon {
-  width: var(--card-icon-size);
-  height: var(--card-icon-size);
-}
-.card-icon-custom .site-card.style-4 .s4-icon img {
-  width: 100%;
-  height: 100%;
+/* 图标大小自定义对风格四同样生效（只在对应断点应用，避免只设一端时另一端变量缺失） */
+@media (min-width: 768px) {
+  .card-icon-custom .site-card.style-4 .s4-icon {
+    width: var(--card-icon-size);
+    height: var(--card-icon-size);
+  }
+  .card-icon-custom .site-card.style-4 .s4-icon img {
+    width: 100%;
+    height: 100%;
+  }
 }
 
 /* 毛玻璃效果 - Light Mode */
@@ -2758,6 +2770,19 @@ html.dark { --card-background-rgb: 31, 41, 55; }
   body:not(.mobile-page-style3) .home-horizontal-header {
     padding-block: 0;
   }
+  /* 分类在左侧（category-pos-left）时没有 .home-horizontal-header 包装层，
+     头部内容放在 header > div.max-w-4xl.py-8 里，py-8 会再叠出 64px 上下留白 */
+  body:not(.mobile-page-style3) > #app-scroll > .main-content > header > div:not(.home-horizontal-header) {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  /* 自定义壁纸明暗不可控：给移动端标题/副标题加一层柔和暗影，白字落在浅色壁纸上也能看清 */
+  body.custom-wallpaper:not(.mobile-page-style3) .home-title-block h1 {
+    text-shadow: 0 2px 16px rgba(15, 23, 42, 0.5), 0 1px 3px rgba(15, 23, 42, 0.4);
+  }
+  body.custom-wallpaper:not(.mobile-page-style3) .home-title-block p {
+    text-shadow: 0 1px 10px rgba(15, 23, 42, 0.6), 0 1px 2px rgba(15, 23, 42, 0.45);
+  }
   body:not(.mobile-page-style3) .home-title-block {
     margin-bottom: 0.875rem !important;
   }
@@ -2921,9 +2946,9 @@ html.dark { --card-background-rgb: 31, 41, 55; }
   .sites-grid:is(.grid-cols-2, .grid-cols-3).mobile-card-style2 .site-card.style-2 .site-icon {
     margin-bottom: 0.35rem;
   }
-  .sites-grid.mobile-card-style2.grid-cols-3:not(.card-icon-custom) .site-card.style-2 .site-icon,
-  .sites-grid.mobile-card-style2.grid-cols-3:not(.card-icon-custom) .site-card.style-2 .site-icon img,
-  .sites-grid.mobile-card-style2.grid-cols-3:not(.card-icon-custom) .site-card.style-2 .site-icon div {
+  .sites-grid.mobile-card-style2.grid-cols-3:not(.mobile-card-icon-custom) .site-card.style-2 .site-icon,
+  .sites-grid.mobile-card-style2.grid-cols-3:not(.mobile-card-icon-custom) .site-card.style-2 .site-icon img,
+  .sites-grid.mobile-card-style2.grid-cols-3:not(.mobile-card-icon-custom) .site-card.style-2 .site-icon div {
     width: 2.25rem !important;
     height: 2.25rem !important;
   }
@@ -3033,5 +3058,34 @@ html.dark { --card-background-rgb: 31, 41, 55; }
   #backToTop svg {
     width: 20px;
     height: 20px;
+  }
+}
+
+/* 手机端自定义图标尺寸：放在所有移动端紧凑规则之后，并用 #sitesGrid 提权，
+   保证 <400px 的 3.5rem 图标与 <389px 的 2.25rem 紧凑规则不会把它覆盖掉。 */
+@media (max-width: 767px) {
+  #sitesGrid .mobile-card-icon-custom .site-card .site-icon img,
+  #sitesGrid .mobile-card-icon-custom .site-card .site-icon div {
+    width: var(--card-icon-size) !important;
+    height: var(--card-icon-size) !important;
+    max-width: none;
+    max-height: none;
+  }
+  #sitesGrid .mobile-card-icon-custom .site-card .site-icon {
+    width: var(--card-icon-size) !important;
+    height: var(--card-icon-size) !important;
+    max-width: 100%;
+  }
+  #sitesGrid .mobile-card-icon-custom .site-card.style-3 .site-icon {
+    width: min(calc(var(--card-icon-size) * 1.7), 100%) !important;
+    height: auto !important;
+  }
+  #sitesGrid .mobile-card-icon-custom .site-card.style-4 .s4-icon {
+    width: var(--card-icon-size) !important;
+    height: var(--card-icon-size) !important;
+  }
+  #sitesGrid .mobile-card-icon-custom .site-card.style-4 .s4-icon img {
+    width: 100%;
+    height: 100%;
   }
 }

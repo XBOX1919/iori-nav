@@ -26,7 +26,7 @@ export const PREVIOUS_SCHEMA_VERSION = 'v14';
 
 // 首页 HTML 缓存版本 - 修改此值会强制刷新首页缓存
 // v69：首屏图片优先级改为跨分组累计（只前 8 张高优先级），SSR 输出变化，旧缓存整版作废。
-export const HOME_CACHE_VERSION = 'v70';
+export const HOME_CACHE_VERSION = 'v71';
 
 // 首页 HTML 缓存与 dirty 标记 TTL（6 小时）
 //
